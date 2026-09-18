@@ -3,7 +3,6 @@
     <div class="model-page-content">
       <section class="model-page-heading">
         <div>
-          <p class="model-eyebrow">CONFIGURATION / SEMANTICS</p>
           <h1>{{ $t("businessAnalysis.title") }}</h1>
           <p>{{ $t("businessAnalysis.description") }}</p>
         </div>

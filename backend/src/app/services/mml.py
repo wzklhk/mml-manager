@@ -558,9 +558,13 @@ def delete_table(table_name: str) -> bool:
     return store.delete_table(table_name)
 
 
-def _select_export_tables(table_name: Optional[str] = None, ids: Optional[List[int]] = None) -> Dict:
-    """Return the requested tables/rows from the active snapshot."""
-    tables, _ = store.snapshot()
+def _select_export_tables(
+    table_name: Optional[str] = None,
+    ids: Optional[List[int]] = None,
+    snapshot_id: Optional[str] = None,
+) -> Dict:
+    """Return the requested tables/rows from the selected snapshot."""
+    tables, _ = store.snapshot(snapshot_id)
     if table_name:
         if table_name not in tables:
             raise ValueError(f"表 {table_name} 不存在")
@@ -675,19 +679,26 @@ def _export_excel(tables: Dict, selected: bool, timestamp: str) -> Dict:
 
 
 def export_configurations(
-    export_format: str, table_name: Optional[str] = None, ids: Optional[List[int]] = None
+    export_format: str,
+    table_name: Optional[str] = None,
+    ids: Optional[List[int]] = None,
+    snapshot_id: Optional[str] = None,
 ) -> Dict:
-    """Export selected rows, one table, or the full active snapshot."""
+    """Export selected rows, one table, or a complete snapshot."""
     export_format = (export_format or "").lower()
     if export_format not in EXPORT_FORMATS:
         raise ValueError("导出格式只支持 mml、csv 或 xlsx")
     if ids is not None and not ids:
         raise ValueError("没有选中要导出的配置")
 
-    tables = _select_export_tables(table_name, ids)
+    tables = _select_export_tables(table_name, ids, snapshot_id)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     if export_format == "mml":
-        result = export_selected_rows(table_name, ids) if ids is not None else export_mml(table_name)
+        result = (
+            export_selected_rows(table_name, ids, snapshot_id)
+            if ids is not None
+            else export_mml(table_name, snapshot_id)
+        )
         return {
             "content": result["content"].encode("utf-8-sig"),
             "filename": result["filename"],
@@ -703,8 +714,8 @@ def export_configurations(
     return result
 
 
-def export_selected_rows(table_name: str, ids: List[int]) -> Dict:
-    tables, _ = store.snapshot()
+def export_selected_rows(table_name: str, ids: List[int], snapshot_id: Optional[str] = None) -> Dict:
+    tables, _ = store.snapshot(snapshot_id)
     if table_name not in tables:
         raise ValueError(f"表 {table_name} 不存在")
     wanted = set(ids)
@@ -727,14 +738,14 @@ def export_selected_rows(table_name: str, ids: List[int]) -> Dict:
     }
 
 
-def export_mml(table_name: Optional[str] = None) -> Dict:
+def export_mml(table_name: Optional[str] = None, snapshot_id: Optional[str] = None) -> Dict:
     """
     导出为 MML 格式。
 
     Returns:
         {content, filename}
     """
-    tables, _ = store.snapshot()
+    tables, _ = store.snapshot(snapshot_id)
     if table_name:
         if table_name not in tables:
             raise ValueError(f"表 {table_name} 不存在")

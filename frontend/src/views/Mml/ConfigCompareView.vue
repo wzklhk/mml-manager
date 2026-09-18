@@ -1,12 +1,14 @@
 <template>
-  <main class="config-compare-page mml-ui">
-    <div class="page-content">
-      <section class="page-heading">
-        <h1>{{ $t("compare.title") }}</h1>
-        <p>{{ $t("compare.desc") }}</p>
+  <main class="model-driven-page mml-ui">
+    <div class="model-page-content">
+      <section class="model-page-heading">
+        <div>
+          <h1>{{ $t("compare.title") }}</h1>
+          <p>{{ $t("compare.desc") }}</p>
+        </div>
       </section>
 
-      <el-card v-loading="loadingSnapshots" shadow="never" class="selector-card">
+      <el-card v-loading="loadingSnapshots" shadow="never" class="model-card selector-card">
         <el-empty v-if="!loadingSnapshots && snapshots.length < 2" :description="$t('compare.not_enough_configs')" />
         <template v-else>
           <div class="selector-grid">
@@ -59,7 +61,7 @@
         </template>
       </el-card>
 
-      <el-card v-if="result" shadow="never" class="result-card">
+      <el-card v-if="result" shadow="never" class="model-card result-card">
         <div class="summary-grid">
           <div v-for="status in statuses" :key="status" :class="['summary-item', status]">
             <strong>{{ result.summary[status] }}</strong>
@@ -185,35 +187,9 @@ export default {
 </script>
 
 <style scoped>
-.config-compare-page {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  padding: 28px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background: var(--bg-secondary);
-}
-.page-content {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-.page-heading h1 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 26px;
-}
-.page-heading p {
-  margin: 8px 0 20px;
-  color: var(--text-muted);
-}
 .selector-card,
 .result-card {
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  border-color: var(--border-color);
-  background: var(--bg-card);
+  width: 100%;
 }
 .selector-card :deep(.el-card__body),
 .result-card :deep(.el-card__body) {
@@ -352,9 +328,6 @@ pre {
   word-break: break-word;
 }
 @media (max-width: 800px) {
-  .config-compare-page {
-    padding: 16px;
-  }
   .selector-grid {
     grid-template-columns: 1fr;
     align-items: stretch;

@@ -8,6 +8,7 @@
           :key="item.id"
           :to="item.path"
           class="module-menu-item"
+          :class="{ 'router-link-active': route.meta.menuId === item.id }"
           :title="collapsed ? t(item.title) : undefined"
           :aria-label="collapsed ? t(item.title) : undefined"
         >
@@ -35,7 +36,9 @@
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 const props = defineProps({ module: { type: Object, required: true } });
+const route = useRoute();
 const collapsed = ref(false);
 const visibleMenu = computed(() => (props.module.menu || []).filter((item) => item.enabled));
 </script>

@@ -3,7 +3,6 @@
     <div class="model-page-content">
       <section class="model-page-heading">
         <div>
-          <p class="model-eyebrow">MODEL / REGISTRY</p>
           <h1>{{ $t("modelManagement.title") }}</h1>
           <p>{{ $t("modelManagement.description") }}</p>
         </div>

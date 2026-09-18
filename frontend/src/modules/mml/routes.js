@@ -1,16 +1,16 @@
 export const mmlRoutes = [
-  { path: "", redirect: "/mml/query" },
+  { path: "", redirect: "/mml/configurations" },
   {
     path: "configurations",
     name: "configuration-management",
     component: () => import("../../views/Mml/ConfigurationManagementView.vue"),
-    meta: { title: "configurationManagement.title" },
+    meta: { title: "configurationManagement.title", menuId: "configurations" },
   },
   {
     path: "query",
     name: "mml-query",
     component: () => import("../../views/Mml/MmlQueryView.vue"),
-    meta: { title: "workspace.query" },
+    meta: { title: "workspace.query", menuId: "configurations" },
   },
   {
     path: "compare",
