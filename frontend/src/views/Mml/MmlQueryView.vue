@@ -135,6 +135,7 @@ export default {
       exportPreviewVisible: false,
       exporting: false,
       pendingExport: null,
+      workspaceInitialized: false,
     };
   },
   computed: {
@@ -160,11 +161,35 @@ export default {
       this.syncTablePagination();
     },
   },
-  mounted() {
-    this.loadSnapshots();
-    this.loadTables();
+  async mounted() {
+    await this.loadWorkspaceForRoute();
+    this.workspaceInitialized = true;
+  },
+  activated() {
+    if (this.workspaceInitialized) this.loadWorkspaceForRoute();
   },
   methods: {
+    async loadWorkspaceForRoute() {
+      await this.loadSnapshots();
+      const requestedSnapshotId = String(this.$route.query.snapshotId || "");
+      const requestedSnapshot = this.snapshots.find((item) => item.id === requestedSnapshotId);
+      if (requestedSnapshot && requestedSnapshotId !== this.activeSnapshotId) {
+        await this.switchSnapshot(requestedSnapshotId, false);
+        return;
+      }
+      this.backToOverview();
+      await this.syncSnapshotRoute(this.activeSnapshotId);
+      await this.loadTables();
+    },
+
+    async syncSnapshotRoute(snapshotId) {
+      const query = { ...this.$route.query };
+      if (snapshotId) query.snapshotId = snapshotId;
+      else delete query.snapshotId;
+      if ((this.$route.query.snapshotId || "") === (snapshotId || "")) return;
+      await this.$router.replace({ name: "mml-query", query });
+    },
+
     handleMenuSelect(index) {
       if (index === "overview") this.backToOverview();
     },
@@ -228,6 +253,7 @@ export default {
         this.backToOverview();
         await this.loadSnapshots();
         await this.loadTables();
+        await this.syncSnapshotRoute(this.activeSnapshotId);
         this.$message.success(this.$t("msg.create_config_success"));
       } catch (e) {
         if (e === "cancel" || e === "close") return;
@@ -235,13 +261,14 @@ export default {
       }
     },
 
-    async switchSnapshot(snapshotId) {
+    async switchSnapshot(snapshotId, syncRoute = true) {
       if (!snapshotId || snapshotId === this.activeSnapshotId) return;
       try {
         await apiClient.post(`/api/snapshots/${snapshotId}/activate`);
         this.activeSnapshotId = snapshotId;
         this.backToOverview();
         await this.loadTables();
+        if (syncRoute) await this.syncSnapshotRoute(snapshotId);
       } catch (e) {
         this.$message.error(this.$t("msg.switch_snapshot_fail", { msg: e.message }));
       }
@@ -293,6 +320,7 @@ export default {
             this.backToOverview();
             await this.loadSnapshots();
             await this.loadTables();
+            await this.syncSnapshotRoute(this.activeSnapshotId);
             this.$message.success(this.$t("msg.delete_snapshot_success"));
           } catch (e) {
             this.$message.error(this.$t("msg.delete_snapshot_fail", { msg: e.response?.data?.error || e.message }));
@@ -461,12 +489,13 @@ export default {
     handleUploadStart() {
       this.uploading = true;
     },
-    handleUploadSuccess(response) {
+    async handleUploadSuccess(response) {
       this.uploading = false;
       this.$message.success(response.message);
-      this.loadSnapshots();
+      await this.loadSnapshots();
       this.backToOverview();
-      this.loadTables();
+      await this.loadTables();
+      await this.syncSnapshotRoute(response.snapshot?.id || this.activeSnapshotId);
     },
     handleUploadError(error) {
       this.uploading = false;
