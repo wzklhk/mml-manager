@@ -9,6 +9,7 @@ import i18n from "./i18n";
 import { applyTheme, getInitialTheme } from "./appearance/themes";
 import "./styles/theme.css";
 import "./styles/mml.css";
+import "./styles/model-driven.css";
 
 applyTheme(getInitialTheme());
 

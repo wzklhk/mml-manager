@@ -12,4 +12,16 @@ export const mmlRoutes = [
     component: () => import("../../views/Mml/ConfigCompareView.vue"),
     meta: { title: "workspace.compare" },
   },
+  {
+    path: "models",
+    name: "model-list",
+    component: () => import("../../views/Models/ModelManagementView.vue"),
+    meta: { title: "modelManagement.title" },
+  },
+  {
+    path: "analysis",
+    name: "business-analysis",
+    component: () => import("../../views/Analysis/BusinessAnalysisView.vue"),
+    meta: { title: "businessAnalysis.title" },
+  },
 ];
