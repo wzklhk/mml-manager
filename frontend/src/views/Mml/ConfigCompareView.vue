@@ -102,7 +102,7 @@
                         <ins>{{ display(change.after) }}</ins>
                       </div>
                     </div>
-                    <pre v-else>{{ displayRecord(scope.row.after || scope.row.before, 2) }}</pre>
+                    <pre v-else>{{ displayRecord(scope.row.after || scope.row.before, true) }}</pre>
                   </template>
                 </el-table-column>
               </el-table>
@@ -117,7 +117,7 @@
 
 <script>
 import apiClient from "../../api/client";
-import { formatMmlDisplayValue } from "../../utils/mmlDisplay";
+import { formatMmlDisplayValue, formatMmlValue } from "../../utils/mmlValue";
 
 export default {
   name: "ConfigCompareView",
@@ -164,8 +164,12 @@ export default {
     display(value) {
       return value === null || value === undefined || value === "" ? "∅" : String(formatMmlDisplayValue(value));
     },
-    displayRecord(values, indent) {
-      return JSON.stringify(values, (_, value) => formatMmlDisplayValue(value), indent);
+    displayRecord(values, multiline = false) {
+      const entries = Object.entries(values);
+      if (!entries.some(([, value]) => Array.isArray(value))) {
+        return JSON.stringify(values, null, multiline ? 2 : 0);
+      }
+      return entries.map(([field, value]) => field + "=" + formatMmlValue(value)).join(multiline ? ",\n" : ", ");
     },
     displayKey(row, keyFields) {
       const values = row.after || row.before;

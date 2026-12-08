@@ -105,6 +105,7 @@ import EditDialog from "../../components/EditDialog.vue";
 import AddTableDialog from "../../components/AddTableDialog.vue";
 import ExportPreviewDialog from "../../components/ExportPreviewDialog.vue";
 import apiClient from "../../api/client";
+import { formatMmlValue, parseMmlValue } from "../../utils/mmlValue";
 
 export default {
   name: "MmlQueryView",
@@ -602,7 +603,7 @@ export default {
       this.editForm = { ...row.config_data, _id: row.id };
       for (const col of this.currentColumns) {
         if (this.currentColumnTypes[col] === "array" && this.editForm[col] != null) {
-          this.editForm[col] = JSON.stringify(this.editForm[col]);
+          this.editForm[col] = formatMmlValue(this.editForm[col]);
         }
       }
       this.editDialogVisible = true;
@@ -615,7 +616,7 @@ export default {
           const value = this.editForm[col] ?? "";
           if (this.currentColumnTypes[col] === "array") {
             try {
-              configData[col] = value.trim() ? JSON.parse(value) : null;
+              configData[col] = parseMmlValue(value);
             } catch {
               throw new Error(this.$t("dialog.invalid_array", { col }));
             }

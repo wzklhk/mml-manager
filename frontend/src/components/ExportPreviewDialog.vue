@@ -59,7 +59,7 @@
 </template>
 
 <script>
-import { formatMmlDisplayValue } from "../utils/mmlDisplay";
+import { formatMmlDisplayValue } from "../utils/mmlValue";
 
 export default {
   name: "ExportPreviewDialog",

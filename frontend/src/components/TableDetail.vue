@@ -148,7 +148,7 @@
 
 <script>
 import { measureActionColumnWidth } from "../utils/actionColumnWidth";
-import { formatMmlDisplayValue } from "../utils/mmlDisplay";
+import { formatMmlDisplayValue } from "../utils/mmlValue";
 
 export default {
   name: "TableDetail",
