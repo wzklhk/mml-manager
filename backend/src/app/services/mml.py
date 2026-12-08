@@ -15,8 +15,8 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..mml_parser import parse_mml_stream, parse_mml_text
-from ..utils.mml import format_mml_command
-from ..utils.tabular import normalize_excel_value, parse_csv_value, write_excel_cell
+from ..utils.mml import format_mml_command, is_mml_list
+from ..utils.tabular import format_tabular_cell, normalize_excel_value, parse_csv_value, write_excel_cell
 from .memory_store import store
 
 
@@ -420,6 +420,11 @@ def _normalize_values_for_types(config_data: Dict, column_types: Dict[str, str])
     normalized = dict(config_data)
     for column, data_type in column_types.items():
         value = normalized.get(column)
+        if data_type == "array":
+            if isinstance(value, (list, dict)) and not is_mml_list(value):
+                raise ValueError(f"字段 {column} 的数组必须包含至少两个标量值")
+            normalized[column] = value
+            continue
         if value is None or value == "":
             normalized[column] = None if data_type != "string" else ""
             continue
@@ -485,13 +490,13 @@ def _normalize_table_definition(
     column_types = column_types or {}
     if not isinstance(column_types, dict):
         raise ValueError("字段类型格式无效")
-    supported_types = {"string", "integer", "decimal", "boolean"}
+    supported_types = {"string", "integer", "decimal", "boolean", "array"}
     unknown_columns = set(column_types) - set(normalized_columns)
     if unknown_columns:
         raise ValueError("字段类型包含未定义的字段")
     normalized_types = {column: column_types.get(column, "string") for column in normalized_columns}
     if any(data_type not in supported_types for data_type in normalized_types.values()):
-        raise ValueError("字段类型仅支持 string、integer、decimal 或 boolean")
+        raise ValueError("字段类型仅支持 string、integer、decimal、boolean 或 array")
     return table_name, normalized_columns, normalized_types
 
 
@@ -605,7 +610,7 @@ def _csv_bytes(table: Dict) -> bytes:
     writer = csv.DictWriter(output, fieldnames=table["columns"], extrasaction="ignore")
     writer.writeheader()
     for row in table["rows"]:
-        writer.writerow({column: row["values"].get(column, "") for column in table["columns"]})
+        writer.writerow({column: format_tabular_cell(row["values"].get(column, "")) for column in table["columns"]})
     return output.getvalue().encode("utf-8-sig")
 
 

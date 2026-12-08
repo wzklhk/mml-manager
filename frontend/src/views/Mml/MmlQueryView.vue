@@ -600,15 +600,29 @@ export default {
     handleEdit(row) {
       this.isNewRow = false;
       this.editForm = { ...row.config_data, _id: row.id };
+      for (const col of this.currentColumns) {
+        if (this.currentColumnTypes[col] === "array" && this.editForm[col] != null) {
+          this.editForm[col] = JSON.stringify(this.editForm[col]);
+        }
+      }
       this.editDialogVisible = true;
     },
 
     async saveEdit() {
       try {
         const configData = {};
-        this.currentColumns.forEach((col) => {
-          configData[col] = this.editForm[col] ?? "";
-        });
+        for (const col of this.currentColumns) {
+          const value = this.editForm[col] ?? "";
+          if (this.currentColumnTypes[col] === "array") {
+            try {
+              configData[col] = value.trim() ? JSON.parse(value) : null;
+            } catch {
+              throw new Error(this.$t("dialog.invalid_array", { col }));
+            }
+          } else {
+            configData[col] = value;
+          }
+        }
         if (this.isNewRow) {
           await apiClient.post("/api/configs", { table_name: this.selectedTable, config_data: configData });
           this.$message.success(this.$t("msg.add_success"));
@@ -623,7 +637,7 @@ export default {
         this.loadConfigs();
         this.loadTables();
       } catch (e) {
-        this.$message.error(this.$t("msg.save_fail", { msg: e.message }));
+        this.$message.error(this.$t("msg.save_fail", { msg: e.response?.data?.error || e.message }));
       }
     },
 

@@ -1,6 +1,8 @@
 from openpyxl import Workbook, load_workbook
 
+from app.converters.csv_to_mml import convert_to_mml
 from app.converters.mml_to_xls import convert_file_to_excel_and_csv
+from app.mml_parser import parse_mml_text
 from app.utils.table import MmlConfig, MmlDataSet
 from app.utils.tabular import read_csv, read_excel, write_excel
 
@@ -66,3 +68,18 @@ def test_tabular_readers_preserve_and_infer_scalar_types(tmp_path):
     csv_values = read_csv(str(csv_path)).get_group("input").configs[0].values
     assert excel_values == {"NUMBER": 42, "CODE": "042"}
     assert csv_values == {"NUMBER": 42, "CODE": "042", "ENABLED": True}
+
+
+def test_array_cells_round_trip_through_excel_and_csv(tmp_path):
+    source = tmp_path / "array.mml"
+    source.write_text('SET HOST:ADDR="192.0.2.1"&"A&B"&"x,y";', encoding="utf-8")
+    result = convert_file_to_excel_and_csv(str(source), str(tmp_path / "converted"), generate_csv=True)
+    expected = {"ADDR": ["192.0.2.1", "A&B", "x,y"]}
+
+    assert read_excel(result["excel_path"]).get_group("HOST").configs[0].values == expected
+    csv_path = tmp_path / "converted_csv" / "HOST.csv"
+    assert read_csv(str(csv_path)).get_group("HOST").configs[0].values == expected
+
+    output = tmp_path / "restored.mml"
+    convert_to_mml(str(csv_path), str(output))
+    assert parse_mml_text(output.read_text(encoding="utf-8"))["HOST"][0]["values"] == expected

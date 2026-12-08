@@ -6,7 +6,7 @@ import csv
 from typing import Dict, List, Set, Optional
 
 from .mml_to_sql import parse_mml_file, sort_configs_by_values
-from ..utils.tabular import write_excel_cell
+from ..utils.tabular import format_tabular_cell, write_excel_cell
 
 
 def convert_file_to_excel_and_csv(
@@ -74,7 +74,7 @@ def convert_file_to_excel_and_csv(
                 writer = csv.writer(f)
                 writer.writerow(columns)
                 for config in configs_by_table[table_name]:
-                    writer.writerow([config["values"].get(col, "") for col in columns])
+                    writer.writerow([format_tabular_cell(config["values"].get(col, "")) for col in columns])
 
         result["csv_dir"] = csv_dir
 

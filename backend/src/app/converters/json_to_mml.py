@@ -6,13 +6,15 @@ import os
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
-from ..utils.mml import format_mml_command, format_mml_value_simple
+from ..utils.mml import quote_mml_value
 
 
 def escape_mml_value(value: Any) -> str:
     """转义 MML 值，处理特殊字符和引号"""
     if value is None:
         return ""
+    if isinstance(value, list):
+        return quote_mml_value(value)
     s = str(value)
     if "," in s or ";" in s or "=" in s or isinstance(value, str) and not s.replace(".", "", 1).isdigit():
         q = chr(34)

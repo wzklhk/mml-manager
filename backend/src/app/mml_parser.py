@@ -1,6 +1,7 @@
 """MML text parser shared by the web service and file converters."""
 
 import json
+import math
 import re
 from typing import Any, Dict, Iterable, List, Optional, TextIO
 
@@ -17,6 +18,8 @@ def _parse_unquoted_value(value: str) -> Any:
     try:
         parsed = json.loads(value, parse_constant=_reject_non_json_constant)
     except (json.JSONDecodeError, ValueError):
+        return value
+    if isinstance(parsed, float) and not math.isfinite(parsed):
         return value
     return parsed if isinstance(parsed, (str, int, float, bool)) or parsed is None else value
 
@@ -104,8 +107,54 @@ def parse_mml_stream(stream: TextIO) -> Iterable[Dict]:
             yield parsed
 
 
+def _read_value(text: str, index: int) -> tuple[Any, int]:
+    while index < len(text) and text[index].isspace():
+        index += 1
+    start = index
+    if index >= len(text) or text[index] not in ("'", '"'):
+        while index < len(text) and text[index] not in ",&":
+            index += 1
+        return _parse_unquoted_value(text[start:index].strip()), index
+
+    quote = text[index]
+    index += 1
+    chars: List[str] = []
+    while index < len(text):
+        char = text[index]
+        if char == quote:
+            if index + 1 < len(text) and text[index + 1] == quote:
+                chars.append(quote)
+                index += 2
+                continue
+            index += 1
+            break
+        if char == "\\" and index + 1 < len(text):
+            if quote == '"':
+                # Skip the complete JSON escape while locating the closing quote.
+                chars.extend((char, text[index + 1]))
+                index += 2
+                continue
+            if text[index + 1] == quote:
+                chars.append(quote)
+                index += 2
+                continue
+        chars.append(char)
+        index += 1
+    if quote == '"':
+        try:
+            value = json.loads(text[start:index], parse_constant=_reject_non_json_constant)
+        except ValueError:
+            # Continue to accept the older doubled-quote MML escaping style.
+            value = "".join(chars)
+    else:
+        value = "".join(chars)
+    while index < len(text) and text[index] not in ",&":
+        index += 1
+    return value, index
+
+
 def parse_key_value_pairs(text: str) -> Dict[str, Any]:
-    """Parse values as JSON scalars, with compatibility for legacy MML strings."""
+    """Parse scalar values and lists separated by unquoted ampersands."""
     result: Dict[str, Any] = {}
     index = 0
     while index < len(text):
@@ -117,52 +166,13 @@ def parse_key_value_pairs(text: str) -> Dict[str, Any]:
         if index >= len(text) or text[index] != "=":
             break
         key = text[key_start:index].strip()
-        index += 1
-        while index < len(text) and text[index].isspace():
-            index += 1
-
-        if index < len(text) and text[index] in ("'", '"'):
-            quote = text[index]
-            value_start = index
-            index += 1
-            chars: List[str] = []
-            while index < len(text):
-                char = text[index]
-                if char == quote:
-                    if index + 1 < len(text) and text[index + 1] == quote:
-                        chars.append(quote)
-                        index += 2
-                        continue
-                    index += 1
-                    break
-                if char == "\\" and index + 1 < len(text):
-                    if quote == '"':
-                        # Skip the complete JSON escape while locating the closing quote.
-                        chars.extend((char, text[index + 1]))
-                        index += 2
-                        continue
-                    if text[index + 1] == quote:
-                        chars.append(quote)
-                        index += 2
-                        continue
-                chars.append(char)
-                index += 1
-            raw_value = text[value_start:index]
-            if quote == '"':
-                try:
-                    value = json.loads(raw_value, parse_constant=_reject_non_json_constant)
-                except (json.JSONDecodeError, ValueError):
-                    # Continue to accept the older doubled-quote MML escaping style.
-                    value = "".join(chars)
-            else:
-                value = "".join(chars)
-            while index < len(text) and text[index] != ",":
-                index += 1
-        else:
-            value_start = index
-            while index < len(text) and text[index] != ",":
-                index += 1
-            value = _parse_unquoted_value(text[value_start:index].strip())
+        value, index = _read_value(text, index + 1)
+        if index < len(text) and text[index] == "&":
+            items = [value]
+            while index < len(text) and text[index] == "&":
+                value, index = _read_value(text, index + 1)
+                items.append(value)
+            value = items
         if key:
             result[key] = value
     return result

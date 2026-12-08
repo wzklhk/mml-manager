@@ -12,6 +12,7 @@ import math
 from datetime import date, time
 from typing import Dict, List, Optional, Tuple
 
+from .mml import parse_list_cell
 from .table import MmlDataSet, TableGroup, MmlConfig
 
 
@@ -85,7 +86,7 @@ def write_csvs(output_dir: str, dataset: MmlDataSet, prefix: str = ""):
             writer = csv.DictWriter(f, fieldnames=columns)
             writer.writeheader()
             for config in group.configs:
-                row_data = {col: config.values.get(col, "") for col in columns}
+                row_data = {col: format_tabular_cell(config.values.get(col, "")) for col in columns}
                 writer.writerow(row_data)
 
     print(f"[OK] CSV文件已生成到: {output_dir}")
@@ -270,8 +271,14 @@ def _write_excel_row(ws, row_idx, data):
         write_excel_cell(ws, row_idx, ci, val)
 
 
+def format_tabular_cell(value):
+    """Encode MML lists as JSON text inside a single cell."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")) if isinstance(value, list) else value
+
+
 def write_excel_cell(ws, row_idx, column_idx, value):
-    """按原始标量类型写入单元格，并确保字符串不会被识别为公式。"""
+    """保留标量类型，将数组写为 JSON 文本，并防止字符串被识别为公式。"""
+    value = format_tabular_cell(value)
     cell = ws.cell(row=row_idx, column=column_idx, value="" if value is None else value)
     if isinstance(value, str):
         cell.data_type = "s"
@@ -335,12 +342,15 @@ def _reject_json_constant(token):
 
 
 def parse_csv_value(value):
-    """推断 CSV 标量类型；无法无歧义识别的内容保留为字符串。"""
+    """推断 CSV 标量和数组类型，保留其他内容为字符串。"""
     if value is None:
         return ""
     stripped = value.strip()
     if not stripped:
         return ""
+    items = parse_list_cell(stripped)
+    if items is not None:
+        return items
     try:
         parsed = json.loads(stripped, parse_constant=_reject_json_constant)
     except (json.JSONDecodeError, ValueError):
@@ -351,8 +361,11 @@ def parse_csv_value(value):
 
 
 def normalize_excel_value(value):
-    """将 Excel 单元格值规范为可持久化的 JSON 标量，同时保留数字/字符串类型。"""
-    if value is None or isinstance(value, (str, bool, int)):
+    """保留 Excel 标量类型并识别单元格中的 JSON 数组。"""
+    if isinstance(value, str):
+        items = parse_list_cell(value)
+        return value if items is None else items
+    if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else str(value)

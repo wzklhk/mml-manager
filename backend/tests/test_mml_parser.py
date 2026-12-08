@@ -43,3 +43,15 @@ def test_parses_json_scalar_types_and_keeps_legacy_bare_strings():
 def test_ignores_non_add_set_statements_and_unterminated_commands():
     tables = parse_mml_text("RMV CELL:ID=1;\nSET VALID:ID=2;\nADD BROKEN:ID=3")
     assert list(tables) == ["VALID"]
+
+
+def test_only_unquoted_ampersands_separate_values():
+    tables = parse_mml_text(
+        r"""SET VALUES:LABEL="A&B",ITEMS='left&right' & 7 & false & null & "" & "a\",b;c",NEXT=1;"""
+    )
+
+    assert tables["VALUES"][0]["values"] == {
+        "LABEL": "A&B",
+        "ITEMS": ["left&right", 7, False, None, "", 'a",b;c'],
+        "NEXT": 1,
+    }

@@ -159,6 +159,7 @@ export default {
       this.activeTables = [];
     },
     display(value) {
+      if (Array.isArray(value)) return JSON.stringify(value);
       return value === null || value === undefined || value === "" ? "∅" : String(value);
     },
     tagType(status) {

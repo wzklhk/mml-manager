@@ -86,6 +86,7 @@ export default {
         { value: "integer", label: "overview.type_integer" },
         { value: "decimal", label: "overview.type_decimal" },
         { value: "boolean", label: "overview.type_boolean" },
+        { value: "array", label: "overview.type_array" },
       ],
     };
   },
