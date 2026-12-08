@@ -59,6 +59,8 @@
 </template>
 
 <script>
+import { formatMmlDisplayValue } from "../utils/mmlDisplay";
+
 export default {
   name: "ExportPreviewDialog",
   props: {
@@ -90,7 +92,8 @@ export default {
     displayValue(value) {
       if (value === null) return "null";
       if (value === undefined) return "-";
-      return typeof value === "string" ? value : JSON.stringify(value);
+      const display = formatMmlDisplayValue(value);
+      return typeof display === "string" ? display : JSON.stringify(display);
     },
   },
 };
