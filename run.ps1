@@ -56,12 +56,20 @@ function build_frontend {
     info "Building frontend..."
     Push-Location $FRONTEND_DIR
     try {
-        if (-not (Test-Path "node_modules")) {
-            info "Installing frontend dependencies (npm install)..."
-            npm install
+        if (-not (Test-Path -LiteralPath "node_modules\.bin\vite.cmd" -PathType Leaf)) {
+            info "Installing frontend dependencies (npm ci --include=dev)..."
+            npm ci --include=dev
+            if ($LASTEXITCODE -ne 0) {
+                err "Frontend dependency installation failed (exit code $LASTEXITCODE)"
+                exit $LASTEXITCODE
+            }
         }
 
         npm run build
+        if ($LASTEXITCODE -ne 0) {
+            err "Frontend build failed (exit code $LASTEXITCODE)"
+            exit $LASTEXITCODE
+        }
     }
     finally {
         Pop-Location
