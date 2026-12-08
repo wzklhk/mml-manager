@@ -15,6 +15,7 @@
           </el-button>
           <el-upload
             accept=".mml,.txt,.csv,.xlsx"
+            multiple
             :show-file-list="false"
             :before-upload="beforeImport"
             :http-request="importConfiguration"
@@ -134,6 +135,8 @@ export default {
     search: "",
     loading: false,
     importing: false,
+    pendingImports: 0,
+    successfulImports: 0,
     exportingId: "",
   }),
   computed: {
@@ -208,19 +211,33 @@ export default {
       return supported;
     },
     async importConfiguration({ file }) {
+      if (this.pendingImports === 0) {
+        this.successfulImports = 0;
+      }
+      this.pendingImports += 1;
       this.importing = true;
       try {
         const form = new FormData();
         form.append("file", file);
         await apiClient.post("/api/import-mml", form);
-        await this.loadConfigurations();
-        this.$message.success(this.$t("configurationManagement.importSuccess"));
+        this.successfulImports += 1;
       } catch (error) {
         this.$message.error(
           error.response?.data?.error || this.$t("configurationManagement.importFailed", { msg: error.message || "" }),
         );
       } finally {
-        this.importing = false;
+        this.pendingImports -= 1;
+        if (this.pendingImports === 0) {
+          await this.loadConfigurations();
+          this.importing = false;
+          if (this.successfulImports > 0) {
+            this.$message.success(
+              this.successfulImports === 1
+                ? this.$t("configurationManagement.importSuccess")
+                : this.$t("configurationManagement.importBatchSuccess", { count: this.successfulImports }),
+            );
+          }
+        }
       }
     },
     async renameConfiguration(configuration) {

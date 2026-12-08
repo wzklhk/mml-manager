@@ -49,15 +49,16 @@
             <template #default="scope">{{ versionRange(scope.row) }}</template>
           </el-table-column>
           <el-table-column prop="model_version" :label="$t('modelManagement.modelVersion')" width="110" />
-          <el-table-column :label="$t('modelManagement.status')" width="120">
+          <el-table-column :label="$t('modelManagement.status')" width="80" align="center">
             <template #default="scope">
-              <el-switch
-                :model-value="scope.row.status === 'ACTIVE'"
-                :loading="switchingId === scope.row.id"
-                :active-text="$t('modelManagement.active')"
-                :inactive-text="$t('modelManagement.inactive')"
-                @change="toggleModel(scope.row, $event)"
-              />
+              <el-tooltip :content="statusLabel(scope.row.status)" placement="top">
+                <el-switch
+                  :model-value="scope.row.status === 'ACTIVE'"
+                  :loading="switchingId === scope.row.id"
+                  :aria-label="statusLabel(scope.row.status)"
+                  @change="toggleModel(scope.row, $event)"
+                />
+              </el-tooltip>
             </template>
           </el-table-column>
           <el-table-column :label="$t('modelManagement.updatedAt')" width="175">

@@ -173,6 +173,7 @@
     "createSuccess": "配置新建成功",
     "createFailed": "新建配置失败：{msg}",
     "importSuccess": "配置导入成功",
+    "importBatchSuccess": "已成功导入 {count} 个配置",
     "importFailed": "配置导入失败：{msg}",
     "renameTitle": "修改配置名称",
     "renamePrompt": "请输入新的配置名称",

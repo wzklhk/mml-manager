@@ -10,7 +10,9 @@ Vendor commands and source fields exist only in `Command_Mapping` and `Attribute
 
 ## Excel template
 
-Every sheet uses its first row as headers. Data begins at row 2; completely empty rows are ignored.
+`Model_Info` is a vertical key-value sheet: column A contains field names and column B contains editable values. Other sheets use their first row as headers, with data beginning at row 2. Completely empty rows are ignored. Imports also accept the legacy horizontal `Model_Info` layout.
+
+The downloadable Excel template includes a comment on each field name, explaining its purpose and relevant allowed values.
 
 | Sheet | Columns |
 | --- | --- |

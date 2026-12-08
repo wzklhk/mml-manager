@@ -31,6 +31,7 @@ SHEET_TYPES = {
 REQUIRED_SHEETS = {"Model_Info", "Entity", "Attribute", "Relation", "Command_Mapping", "Enum"}
 BOOL_FIELDS = {"required"}
 FLOAT_FIELDS = {"weight"}
+MODEL_INFO_FIELDS = {item.name for item in fields(ModelInfo)}
 
 
 class ModelImportError(ValueError):
@@ -93,6 +94,36 @@ def _sheet_rows(sheet) -> list[tuple[int, dict[str, Any]]]:
     return result
 
 
+def _model_info_rows(sheet) -> tuple[list[tuple[int, dict[str, Any]]], dict[str, Any], int]:
+    rows = list(sheet.iter_rows(values_only=True))
+    if not rows:
+        return [], {}, 1
+
+    first_row_fields = {
+        str(value).strip() for value in rows[0] if value is not None and str(value).strip() in MODEL_INFO_FIELDS
+    }
+    if len(first_row_fields) >= 2:
+        source_rows = _sheet_rows(sheet)
+        if not source_rows:
+            return [], {}, 2
+        row_number, values = source_rows[0]
+        return source_rows, values, row_number
+
+    source_rows: list[tuple[int, dict[str, Any]]] = []
+    values: dict[str, Any] = {}
+    for row_number, row in enumerate(rows, start=1):
+        if all(value in (None, "") for value in row):
+            continue
+        field_name = str(row[0]).strip() if row and row[0] is not None else ""
+        if not field_name:
+            continue
+        value = row[1] if len(row) > 1 else None
+        source_rows.append((row_number, {field_name: value}))
+        values[field_name] = value
+    first_data_row = source_rows[0][0] if source_rows else 1
+    return source_rows, values, first_data_row
+
+
 def _attach_excel_rows(
     issues: list[ValidationIssue], source_rows: dict[str, list[tuple[int, dict[str, Any]]]]
 ) -> list[ValidationIssue]:
@@ -101,6 +132,14 @@ def _attach_excel_rows(
         if issue.row is not None:
             continue
         candidates = source_rows.get(issue.sheet, [])
+        field_rows = [
+            row_number
+            for row_number, values in candidates
+            if issue.column and len(values) == 1 and issue.column in values
+        ]
+        if field_rows:
+            issue.row = field_rows[-1]
+            continue
         matching = [
             row_number
             for row_number, values in candidates
@@ -124,12 +163,13 @@ def import_excel(content: bytes) -> NetworkElementModel:
     source_rows = {
         sheet_name: _sheet_rows(workbook[sheet_name])
         for sheet_name in workbook.sheetnames
-        if sheet_name in REQUIRED_SHEETS | {"Business_Rule"}
+        if sheet_name in (REQUIRED_SHEETS | {"Business_Rule"}) - {"Model_Info"}
     }
-    info_rows = source_rows["Model_Info"]
-    if not info_rows:
-        raise ModelImportError([ValidationIssue("Model_Info", 2, "", "必须包含一行模型信息")])
-    model_info = _convert_row(ModelInfo, info_rows[0][1], "Model_Info", info_rows[0][0])
+    info_rows, info_values, info_row_number = _model_info_rows(workbook["Model_Info"])
+    source_rows["Model_Info"] = info_rows
+    if not info_values:
+        raise ModelImportError([ValidationIssue("Model_Info", 1, "", "必须包含模型信息")])
+    model_info = _convert_row(ModelInfo, info_values, "Model_Info", info_row_number)
     collections: dict[str, list[Any]] = {}
     for sheet_name, cls in SHEET_TYPES.items():
         if sheet_name not in workbook.sheetnames:

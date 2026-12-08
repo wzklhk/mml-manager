@@ -1,5 +1,6 @@
 import io
 import json
+from dataclasses import fields
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from app.migrations import runner as migration_runner
 from app.repositories import model_repository
 from app.repositories.sqlite import DatabaseConnection
 from app.services.model_import import ModelImportError, import_excel, import_json
+from app.services.model_template import FIELD_COMMENTS, SHEETS as TEMPLATE_SHEETS
 from app.services.model_validation import validate_model
 from tests.model_fixtures import model_dict
 
@@ -26,7 +28,7 @@ SHEETS = {
 }
 
 
-def workbook_bytes(model):
+def workbook_bytes(model, *, vertical_model_info=True):
     workbook = Workbook()
     workbook.remove(workbook.active)
     for sheet_name, key in SHEETS.items():
@@ -35,6 +37,10 @@ def workbook_bytes(model):
         if not rows:
             continue
         headers = list(rows[0])
+        if key == "model_info" and vertical_model_info:
+            for header in headers:
+                sheet.append([header, rows[0].get(header)])
+            continue
         sheet.append(headers)
         for row in rows:
             sheet.append([row.get(header) for header in headers])
@@ -51,6 +57,14 @@ def test_excel_and_json_import_produce_canonical_model():
 
     assert from_excel == expected
     assert from_json == expected
+
+
+def test_excel_import_accepts_legacy_horizontal_model_info():
+    expected = model_dict()
+
+    imported = import_excel(workbook_bytes(expected, vertical_model_info=False)).to_dict()
+
+    assert imported == expected
 
 
 def test_validation_reports_duplicate_and_invalid_references():
@@ -218,7 +232,21 @@ def test_model_template_downloads_are_editable_and_importable():
     assert excel_response.headers["content-disposition"].endswith('mml_model_template.xlsx"')
     workbook = load_workbook(io.BytesIO(excel_response.content))
     assert workbook.sheetnames == list(SHEETS)
-    assert workbook["Model_Info"].freeze_panes == "A2"
+    assert workbook["Model_Info"].freeze_panes == "B1"
     assert workbook["Model_Info"]["A1"].value == "model_id"
-    assert workbook["Model_Info"]["A2"].value == "TEST_NE_MODEL"
+    assert workbook["Model_Info"]["B1"].value == "TEST_NE_MODEL"
+    assert workbook["Model_Info"]["A2"].value == "model_name"
+    assert workbook["Model_Info"]["B2"].value == "Test Network Element Model"
+    for sheet_name, row_type, _ in TEMPLATE_SHEETS:
+        headers = [item.name for item in fields(row_type)]
+        assert set(FIELD_COMMENTS[sheet_name]) == set(headers)
+        for index, header in enumerate(headers, start=1):
+            cell = (
+                workbook[sheet_name].cell(index, 1)
+                if sheet_name == "Model_Info"
+                else workbook[sheet_name].cell(1, index)
+            )
+            assert cell.value == header
+            assert cell.comment is not None
+            assert cell.comment.text == FIELD_COMMENTS[sheet_name][header]
     assert import_excel(excel_response.content).model_info.status == "INACTIVE"
