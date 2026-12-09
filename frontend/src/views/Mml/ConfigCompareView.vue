@@ -90,7 +90,9 @@
                   :label="$t('compare.record')"
                   min-width="180"
                   class-name="compare-value-column"
-                />
+                >
+                  <template #default="scope">{{ displayKey(scope.row, table.key_fields) }}</template>
+                </el-table-column>
                 <el-table-column :label="$t('compare.details')" min-width="420" class-name="compare-value-column">
                   <template #default="scope">
                     <div v-if="scope.row.changes.length" class="change-list">
@@ -100,7 +102,7 @@
                         <ins>{{ display(change.after) }}</ins>
                       </div>
                     </div>
-                    <pre v-else>{{ JSON.stringify(scope.row.after || scope.row.before, null, 2) }}</pre>
+                    <pre v-else>{{ displayRecord(scope.row.after || scope.row.before, true) }}</pre>
                   </template>
                 </el-table-column>
               </el-table>
@@ -115,6 +117,7 @@
 
 <script>
 import apiClient from "../../api/client";
+import { formatMmlDisplayValue, formatMmlValue } from "../../utils/mmlValue";
 
 export default {
   name: "ConfigCompareView",
@@ -159,7 +162,24 @@ export default {
       this.activeTables = [];
     },
     display(value) {
-      return value === null || value === undefined || value === "" ? "∅" : String(value);
+      return value === null || value === undefined || value === "" ? "∅" : String(formatMmlDisplayValue(value));
+    },
+    displayRecord(values, multiline = false) {
+      const entries = Object.entries(values);
+      if (!entries.some(([, value]) => Array.isArray(value))) {
+        return JSON.stringify(values, null, multiline ? 2 : 0);
+      }
+      return entries.map(([field, value]) => field + "=" + formatMmlValue(value)).join(multiline ? ",\n" : ", ");
+    },
+    displayKey(row, keyFields) {
+      const values = row.after || row.before;
+      if (!keyFields.length && Object.values(values).some(Array.isArray)) {
+        return this.displayRecord(values);
+      }
+      if (keyFields.some((field) => Array.isArray(values[field]))) {
+        return keyFields.map((field) => `${field}=${formatMmlDisplayValue(values[field])}`).join(" | ");
+      }
+      return row.key;
     },
     tagType(status) {
       return { added: "success", removed: "danger", modified: "warning" }[status] || "info";

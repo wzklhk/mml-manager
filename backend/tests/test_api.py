@@ -1,10 +1,12 @@
 import io
+import json
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from app.main import app
+from app.mml_parser import parse_mml_text
 from app.services import mml as mml_service
 
 
@@ -52,6 +54,45 @@ def test_import_accepts_txt_files():
             )
     assert response.status_code == 200
     assert response.json() == expected
+
+
+def test_sgsnhost_addresses_survive_import_edit_and_export():
+    addresses = [
+        "202.70.92.176",
+        "202.70.92.170",
+        "202.70.92.173",
+        "202.70.92.180",
+        "202.70.92.183",
+        "202.70.92.186",
+    ]
+    name = "rnc0015.mnc001.mcc429.gprs"
+    address_list = "&".join(map(json.dumps, addresses))
+    command = f'ADD SGSNHOST:NAME="{name}",IPADDR={address_list};\n' 'ADD SGSNHOST:NAME="single",IPADDR="192.0.2.1";'
+
+    with TestClient(app) as client:
+        imported = client.post("/api/import-mml", files={"file": ("sgsn.mml", command.encode())})
+        assert imported.status_code == 200
+        tables = client.get("/api/tables").json()["tables"]
+        assert tables[0]["column_types"]["IPADDR"] == "array"
+
+        configs = client.get(
+            "/api/configs", params={"table_name": "SGSNHOST", "filters": json.dumps({"IPADDR": addresses[-1]})}
+        ).json()["configs"]
+        assert len(configs) == 1
+        config = configs[0]
+        assert config["config_data"] == {"NAME": name, "IPADDR": addresses}
+        updated = client.put(
+            f"/api/configs/{config['id']}",
+            json={"table_name": "SGSNHOST", "config_data": {"NAME": name, "IPADDR": addresses[::-1]}},
+        )
+        assert updated.status_code == 200
+
+        export = client.post("/api/export", json={"table_name": "SGSNHOST", "format": "mml"})
+        assert export.status_code == 200
+        values_by_name = {
+            row["values"]["NAME"]: row["values"]["IPADDR"] for row in parse_mml_text(export.text)["SGSNHOST"]
+        }
+        assert values_by_name == {name: addresses[::-1], "single": "192.0.2.1"}
 
 
 def test_import_csv_infers_scalar_types_and_preserves_leading_zero_strings():

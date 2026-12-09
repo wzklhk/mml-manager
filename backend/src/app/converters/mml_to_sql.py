@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """MML → SQL 转换核心模块"""
 
+import json
 import os
 import sqlite3
 from datetime import datetime
-from typing import Dict, List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 
 from ..mml_parser import parse_any_command, parse_mml_text
 
@@ -72,7 +73,7 @@ def generate_create_table_sql(table_name: str, columns: List[str]) -> str:
 
 def generate_insert_sql(
     table_name: str,
-    data: Dict[str, str],
+    data: Dict[str, Any],
     for_sql_file: bool = False,
 ) -> Tuple[str, List]:
     """生成 INSERT 语句。
@@ -86,7 +87,10 @@ def generate_insert_sql(
         (sql, values)
     """
     columns = list(data.keys())
-    values = list(data.values())
+    values = [
+        json.dumps(value, ensure_ascii=False, separators=(",", ":")) if isinstance(value, list) else value
+        for value in data.values()
+    ]
     cols_quoted = [quote_identifier(c) for c in columns]
     cols_str = ", ".join(cols_quoted)
 

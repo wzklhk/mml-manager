@@ -100,7 +100,7 @@
             </div>
           </template>
           <template #default="scope">
-            <span class="cell-value">{{ scope.row.config_data[col] ?? "-" }}</span>
+            <span class="cell-value">{{ formatMmlDisplayValue(scope.row.config_data[col]) ?? "-" }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -148,6 +148,7 @@
 
 <script>
 import { measureActionColumnWidth } from "../utils/actionColumnWidth";
+import { formatMmlDisplayValue } from "../utils/mmlValue";
 
 export default {
   name: "TableDetail",
@@ -202,6 +203,7 @@ export default {
     this.queueActionColumnResize();
   },
   methods: {
+    formatMmlDisplayValue,
     typeLabel(dataType) {
       return dataType ? this.$t(`overview.type_${dataType}`) : this.$t("overview.type_unknown");
     },

@@ -20,6 +20,12 @@
           <el-option :label="$t('dialog.boolean_true')" :value="true" />
           <el-option :label="$t('dialog.boolean_false')" :value="false" />
         </el-select>
+        <el-input
+          v-else-if="columnTypes[col] === 'array'"
+          v-model="form[col]"
+          type="textarea"
+          :placeholder="$t('dialog.array_placeholder')"
+        />
         <el-input v-else v-model="form[col]" :placeholder="$t('dialog.input_placeholder', { col })" clearable />
       </el-form-item>
     </el-form>

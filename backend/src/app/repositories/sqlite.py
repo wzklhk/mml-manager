@@ -17,9 +17,11 @@ _DB_PATH: str | None = None
 
 
 def _merge_data_type(current: str | None, value: Any) -> str | None:
-    """Merge one JSON scalar into a stable UI data type."""
+    """Merge one JSON value into a stable UI data type."""
     if value is None or value == "":
         return current
+    if current == "array" or isinstance(value, list):
+        return "array"
     if isinstance(value, bool):
         observed = "boolean"
     elif isinstance(value, int):
@@ -358,6 +360,8 @@ def get_snapshot_tables(snapshot_id: str) -> List[Dict]:
                     json_types = observed_types.get((row["table_name"], column), set()) - {"null"}
                     if not json_types:
                         column_types.setdefault(column, "string")
+                    elif "array" in json_types:
+                        column_types[column] = "array"
                     elif json_types <= {"true", "false"}:
                         column_types[column] = "boolean"
                     elif json_types == {"integer"}:
