@@ -321,6 +321,24 @@ def test_export_endpoint_downloads_selected_csv():
     assert "Alpha" in response.content.decode("utf-8-sig")
 
 
+def test_export_endpoint_can_download_non_active_snapshot_without_switching():
+    selected = mml_service.import_mml_text("SET FIRST:ID=1,NAME=Selected;", "selected.mml")
+    active = mml_service.import_mml_text("SET SECOND:ID=2,NAME=Active;", "active.mml")
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/export",
+            json={"format": "mml", "snapshot_id": selected["snapshot"]["id"]},
+        )
+        listed = client.get("/api/snapshots")
+
+    content = response.content.decode("utf-8-sig")
+    assert response.status_code == 200
+    assert "Selected" in content
+    assert "Active" not in content
+    assert listed.json()["active_id"] == active["snapshot"]["id"]
+
+
 def test_export_endpoint_rejects_unknown_format():
     with TestClient(app) as client:
         response = client.post("/api/export", json={"format": "pdf"})

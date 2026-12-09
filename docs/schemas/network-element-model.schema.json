@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mml-manager.local/schemas/network-element-model.schema.json",
+  "title": "MML Manager Network Element Model",
+  "type": "object",
+  "required": ["model_info", "entities", "attributes", "relations", "command_mappings", "enums"],
+  "properties": {
+    "model_info": {
+      "type": "object",
+      "required": ["model_id", "model_name", "vendor", "ne_type", "product", "model_version"],
+      "properties": {
+        "model_id": {"type": "string", "minLength": 1},
+        "model_name": {"type": "string", "minLength": 1},
+        "vendor": {"type": "string", "minLength": 1},
+        "ne_type": {"type": "string", "minLength": 1},
+        "product": {"type": "string", "minLength": 1},
+        "software_min": {"type": "string"},
+        "software_max": {"type": "string"},
+        "model_version": {"type": "string", "minLength": 1},
+        "status": {"enum": ["ACTIVE", "INACTIVE"]},
+        "description": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "entities": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entity"}},
+    "attributes": {"type": "array", "items": {"$ref": "#/$defs/attribute"}},
+    "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
+    "command_mappings": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/commandMapping"}},
+    "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
+    "business_rules": {"type": "array", "items": {"$ref": "#/$defs/businessRule"}}
+  },
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "required": ["entity_id", "entity_name", "key_field", "entity_type"],
+      "properties": {
+        "entity_id": {"type": "string"}, "entity_name": {"type": "string"}, "key_field": {"type": "string"},
+        "entity_type": {"enum": ["NORMAL", "RELATION"]}, "description": {"type": "string"}
+      }
+    },
+    "attribute": {
+      "type": "object",
+      "required": ["entity_id", "attribute_id", "source_field", "data_type"],
+      "properties": {
+        "entity_id": {"type": "string"}, "attribute_id": {"type": "string"}, "source_field": {"type": "string"},
+        "data_type": {"enum": ["string", "integer", "float", "boolean", "enum", "ip", "ipv6", "network", "reference", "reference_list", "list"]},
+        "required": {"type": "boolean"}, "default": {}, "transform": {"type": "string"}, "enum_group": {"type": "string"}, "description": {"type": "string"}
+      }
+    },
+    "relation": {
+      "type": "object",
+      "required": ["relation_id", "source_entity", "source_attribute", "relation_type", "target_entity", "target_attribute", "cardinality"],
+      "properties": {
+        "relation_id": {"type": "string"}, "source_entity": {"type": "string"}, "source_attribute": {"type": "string"},
+        "relation_type": {"enum": ["USES", "BELONGS_TO", "CONTROLLED_BY", "CHARGED_BY", "REFERENCES", "CONNECTS_TO", "MEMBER_OF", "ENABLES", "DEPENDS_ON"]},
+        "target_entity": {"type": "string"}, "target_attribute": {"type": "string"}, "cardinality": {"enum": ["1:1", "1:N", "N:1", "N:M"]},
+        "relation_entity": {"type": "string"}, "description": {"type": "string"}
+      }
+    },
+    "commandMapping": {
+      "type": "object",
+      "required": ["command_pattern", "operation", "entity_id"],
+      "properties": {
+        "command_pattern": {"type": "string"}, "operation": {"enum": ["CREATE", "UPDATE", "DELETE"]},
+        "entity_id": {"type": "string"}, "parser_type": {"type": "string"}, "key_mapping": {"type": "string"}, "description": {"type": "string"}
+      }
+    },
+    "enum": {
+      "type": "object",
+      "required": ["enum_group", "raw_value", "normalized_value"],
+      "properties": {"enum_group": {"type": "string"}, "raw_value": {"type": "string"}, "normalized_value": {"type": "string"}, "description": {"type": "string"}}
+    },
+    "businessRule": {
+      "type": "object",
+      "required": ["business_id", "business_name", "rule_group", "rule_id", "object_type", "operator"],
+      "properties": {
+        "business_id": {"type": "string"}, "business_name": {"type": "string"}, "rule_group": {"type": "string"}, "rule_id": {"type": "string"},
+        "object_type": {"enum": ["ENTITY", "ATTRIBUTE", "RELATION"]}, "entity": {"type": "string"}, "attribute": {"type": "string"}, "relation": {"type": "string"},
+        "operator": {"enum": ["EQ", "NE", "GT", "LT", "GTE", "LTE", "IN", "NOT_IN", "EXISTS", "NOT_EXISTS", "NOT_NULL", "CONTAINS", "MATCH"]},
+        "value": {}, "required": {"type": "boolean"}, "weight": {"type": "number", "minimum": 0}, "description": {"type": "string"}
+      }
+    }
+  }
+}
