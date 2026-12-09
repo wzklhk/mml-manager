@@ -336,6 +336,7 @@ def export_configurations(data: dict[str, Any] | None = None):
             data.get("format", ""),
             data.get("table_name"),
             data["ids"] if "ids" in data else None,
+            data.get("snapshot_id"),
         )
         filename = result["filename"]
         ascii_fallback = "export" + os.path.splitext(filename)[1]

@@ -12,7 +12,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api.routes import api
+from .api.model_routes import model_api
 from .core.config import load_config
+from .migrations import run_migrations
 from .repositories.sqlite import init_snapshot_schema
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -23,6 +25,7 @@ frontend = APIRouter()
 async def lifespan(_: FastAPI):
     load_config()
     init_snapshot_schema()
+    run_migrations()
     yield
 
 
@@ -37,6 +40,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     application.include_router(api)
+    application.include_router(model_api)
     application.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
     # The SPA catch-all must be registered last or it will return index.html for
     # JavaScript and CSS requests that belong to the static mount.

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mml-manager.local/schemas/configuration-ir.schema.json",
+  "title": "MML Manager Configuration IR",
+  "type": "object",
+  "required": ["entities", "relations", "warnings"],
+  "properties": {
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["entity_type", "entity_key", "operation", "attributes", "source_command"],
+        "properties": {
+          "entity_type": {"type": "string"},
+          "entity_key": {"type": "string"},
+          "operation": {"enum": ["CREATE", "UPDATE", "DELETE"]},
+          "attributes": {"type": "object"},
+          "source_command": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["relation_id", "relation_type", "source_entity", "source_key", "target_entity", "target_key", "cardinality"],
+        "properties": {
+          "relation_id": {"type": "string"}, "relation_type": {"type": "string"},
+          "source_entity": {"type": "string"}, "source_key": {"type": "string"},
+          "target_entity": {"type": "string"}, "target_key": {"type": "string"},
+          "cardinality": {"enum": ["1:1", "1:N", "N:1", "N:M"]}, "relation_entity": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}
