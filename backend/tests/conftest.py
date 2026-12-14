@@ -1,7 +1,14 @@
+import tempfile
+from pathlib import Path
+
 import pytest
 
 from app.repositories import sqlite as repository
-from app.services.memory_store import store
+
+# The singleton initializes its schema during import, before any pytest fixtures run.
+with tempfile.TemporaryDirectory() as bootstrap:
+    repository._DB_PATH = str(Path(bootstrap) / "bootstrap.db")
+    from app.services.memory_store import store
 
 
 @pytest.fixture(autouse=True)

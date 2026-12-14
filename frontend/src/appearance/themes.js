@@ -1,3 +1,4 @@
+import { preference } from "../utils/preferences";
 export const themes = Object.freeze([
   {
     id: "light",
@@ -32,7 +33,7 @@ export const themes = Object.freeze([
 const themeIds = new Set(themes.map(({ id }) => id));
 
 export function getInitialTheme() {
-  const savedTheme = localStorage.getItem("theme");
+  const savedTheme = preference("theme");
   if (themeIds.has(savedTheme)) return savedTheme;
 
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";

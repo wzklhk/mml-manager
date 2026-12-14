@@ -26,7 +26,7 @@
       </el-button>
       <el-upload
         class="header-upload"
-        :action="uploadUrl"
+        :http-request="importFile"
         @success="(r) => $emit('upload-success', r)"
         @error="(e) => $emit('upload-error', e)"
         :before-upload="beforeUpload"
@@ -37,9 +37,14 @@
           {{ $t("header.import_config") }}
         </el-button>
       </el-upload>
-      <el-dropdown :disabled="!canExport" @command="$emit('export-all', $event)">
+      <el-dropdown
+        v-for="scope in selectedTable ? ['table', 'all'] : ['all']"
+        :key="scope"
+        :disabled="!canExport"
+        @command="$emit('export-all', $event, scope)"
+      >
         <el-button :disabled="!canExport">
-          {{ $t("export.configuration") }}
+          {{ $t(scope === "table" ? "export.table" : "export.configuration") }}
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
@@ -66,7 +71,7 @@
 </template>
 
 <script>
-import { apiUrl } from "../api/client";
+import { configurationService } from "../services";
 
 export default {
   name: "VueHeader",
@@ -82,11 +87,11 @@ export default {
       const activeSnapshot = this.snapshots.find((item) => item.id === this.activeSnapshotId);
       return activeSnapshot ? this.snapshotLabel(activeSnapshot) : "";
     },
-    uploadUrl() {
-      return apiUrl("/api/import-mml");
-    },
   },
   methods: {
+    importFile({ file }) {
+      return configurationService.importFile(file);
+    },
     snapshotLabel(item) {
       return item.name || item.network_element || "";
     },

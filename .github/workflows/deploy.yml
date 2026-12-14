@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
   PYTHON_VERSION: '3.11'
 
 jobs:
@@ -72,6 +72,9 @@ jobs:
           find deploy/backend -type d -name __pycache__ -prune -exec rm -rf {} +
           # 启动脚本
           cp run.sh deploy/
+          cp -r scripts deploy/scripts
+          mkdir -p deploy/frontend
+          cp frontend/{mode.mjs,single-file.js,package.json} deploy/frontend/
           # 元信息
           echo "${{ github.sha }}" > deploy/VERSION
           echo "${{ github.ref_name }}" > deploy/BRANCH

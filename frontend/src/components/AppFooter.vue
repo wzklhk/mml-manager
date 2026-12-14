@@ -10,8 +10,9 @@
         </span>
         <span class="footer-sep">·</span>
         <span class="footer-copyright">
-          &copy; {{ year }} <a href="https://github.com/wzklhk" target="_blank" class="copyright-link">wzklhk</a>. All
-          rights reserved.
+          &copy; {{ year }}
+          <a v-if="server" href="https://github.com/wzklhk" target="_blank" class="copyright-link">wzklhk</a
+          ><span v-else>wzklhk</span>. All rights reserved.
         </span>
       </div>
     </footer>
@@ -19,9 +20,13 @@
 </template>
 
 <script>
+import { capabilities } from "../config/capabilities";
 export default {
   name: "AppFooter",
   computed: {
+    server() {
+      return capabilities.server;
+    },
     year() {
       return new Date().getFullYear();
     },

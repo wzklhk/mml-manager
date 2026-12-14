@@ -6,6 +6,7 @@
 
 import os
 import sqlite3
+from contextlib import nullcontext
 import json
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
@@ -194,16 +195,17 @@ def insert_snapshot(snapshot_id: str, name: str, network_element: str, loaded_at
 
 
 def insert_snapshot_stream(
-    snapshot_id: str, name: str, network_element: str, loaded_at: str, commands
+    snapshot_id: str, name: str, network_element: str, loaded_at: str, commands, connection=None
 ) -> Tuple[List[str], int]:
     """Atomically persist an iterator of parsed commands in bounded batches."""
-    init_snapshot_schema()
+    if connection is None:
+        init_snapshot_schema()
     columns_by_table: Dict[str, set] = {}
     types_by_table: Dict[str, Dict[str, str | None]] = {}
     counts: Dict[str, int] = {}
     total = 0
     sql = "INSERT INTO _mml_snapshot_rows(snapshot_id, table_name, cmd_type, values_json) " "VALUES (?, ?, ?, ?)"
-    with DatabaseConnection() as db:
+    with DatabaseConnection() if connection is None else nullcontext(connection) as db:
         db.execute(
             "INSERT INTO _mml_snapshots(id, name, network_element, loaded_at) VALUES (?, ?, ?, ?)",
             (snapshot_id, name, network_element, loaded_at),
@@ -603,6 +605,8 @@ def delete_snapshot_rows(snapshot_id: str, table_name: str, row_ids: List[int]) 
                 [snapshot_id, table_name, *chunk],
             )
             deleted += cursor.rowcount
+        if len(row_ids) > 1 and deleted != len(set(row_ids)):
+            raise ValueError("配置不存在")
         if deleted:
             db.execute(
                 "UPDATE _mml_snapshot_tables SET row_count=row_count-? WHERE snapshot_id=? AND table_name=?",

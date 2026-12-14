@@ -12,7 +12,13 @@
     <el-descriptions :column="3" border class="export-summary">
       <el-descriptions-item :label="$t('export.format')">{{ format.toUpperCase() }}</el-descriptions-item>
       <el-descriptions-item :label="$t('export.scope')">
-        {{ scope === "selected" ? $t("export.scope_selected") : $t("export.scope_all") }}
+        {{
+          scope === "table"
+            ? $t("export.scope_table")
+            : scope === "selected"
+              ? $t("export.scope_selected")
+              : $t("export.scope_all")
+        }}
       </el-descriptions-item>
       <el-descriptions-item :label="$t('export.count')">{{ count }}</el-descriptions-item>
     </el-descriptions>

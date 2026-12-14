@@ -225,7 +225,7 @@
 
 <script>
 import { h } from "vue";
-import apiClient from "../../api/client";
+import { modelService } from "../../services";
 
 const DefinitionTable = {
   props: { rows: { type: Array, default: () => [] } },
@@ -308,10 +308,10 @@ export default {
     async loadModels() {
       this.loading = true;
       try {
-        const response = await apiClient.get("/api/models");
-        this.models = response.data.models || [];
+        const response = await modelService.listModels();
+        this.models = response.models || [];
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.loadFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.loadFailed"));
       } finally {
         this.loading = false;
       }
@@ -325,18 +325,14 @@ export default {
       this.uploading = true;
       this.importedModel = null;
       this.importErrors = [];
-      const form = new FormData();
-      form.append("file", options.file);
       try {
-        const response = await apiClient.post("/api/models/import", form);
-        this.importedModel = response.data;
+        const response = await modelService.importModel(options.file);
+        this.importedModel = response;
         this.$message.success(this.$t("modelManagement.importSuccess"));
-        options.onSuccess(response.data);
         await this.loadModels();
       } catch (error) {
-        this.importErrors = error.response?.data?.errors || [];
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.importFailed"));
-        options.onError(error);
+        this.importErrors = error.errors || [];
+        this.$message.error(error.message || this.$t("modelManagement.importFailed"));
       } finally {
         this.uploading = false;
       }
@@ -344,20 +340,9 @@ export default {
     async downloadTemplate(format) {
       this.downloadingTemplate = format;
       try {
-        const response = await apiClient.get("/api/models/template", {
-          params: { format },
-          responseType: "blob",
-        });
-        const blobUrl = URL.createObjectURL(response.data);
-        const link = document.createElement("a");
-        link.href = blobUrl;
-        link.download = `mml_model_template.${format}`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(blobUrl);
+        await modelService.downloadTemplate(format);
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.templateDownloadFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.templateDownloadFailed"));
       } finally {
         this.downloadingTemplate = "";
       }
@@ -380,34 +365,34 @@ export default {
     },
     async openDetail(model) {
       try {
-        const response = await apiClient.get(`/api/models/${model.id}`);
-        this.detail = response.data;
+        const response = await modelService.getModel(model.id);
+        this.detail = response;
         this.detailTab = "info";
         this.detailVisible = true;
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.loadFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.loadFailed"));
       }
     },
     async validateModel(model) {
       try {
-        const response = await apiClient.post(`/api/models/${model.id}/validate`);
-        this.validationResult = response.data;
+        const response = await modelService.validateModel(model.id);
+        this.validationResult = response;
         this.validationVisible = true;
         await this.loadModels();
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.actionFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.actionFailed"));
       }
     },
     async toggleModel(model, active) {
       this.switchingId = model.id;
       try {
-        await apiClient.post(`/api/models/${model.id}/status`, { active });
+        await modelService.setActive(model.id, active);
         this.$message.success(
           this.$t(active ? "modelManagement.activateSuccess" : "modelManagement.deactivateSuccess"),
         );
         await this.loadModels();
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.actionFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.actionFailed"));
         await this.loadModels();
       } finally {
         this.switchingId = "";
@@ -424,12 +409,12 @@ export default {
             confirmButtonClass: "el-button--danger",
           },
         );
-        await apiClient.delete(`/api/models/${model.id}`);
+        await modelService.deleteModel(model.id);
         this.$message.success(this.$t("modelManagement.deleteSuccess"));
         await this.loadModels();
       } catch (error) {
         if (error === "cancel" || error === "close") return;
-        this.$message.error(error.response?.data?.error || this.$t("modelManagement.actionFailed"));
+        this.$message.error(error.message || this.$t("modelManagement.actionFailed"));
       }
     },
   },

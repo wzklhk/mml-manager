@@ -118,7 +118,7 @@
 </template>
 
 <script>
-import apiClient from "../../api/client";
+import { configurationService, comparisonService } from "../../services";
 import { formatMmlDisplayValue, formatMmlValue } from "../../utils/mmlValue";
 
 export default {
@@ -141,17 +141,20 @@ export default {
       return this.result ? this.result.tables.filter((table) => table.diffs.length > 0) : [];
     },
   },
-  mounted() {
+  activated() {
     this.loadSnapshots();
   },
   methods: {
     async loadSnapshots() {
       this.loadingSnapshots = true;
       try {
-        const response = await apiClient.get("/api/snapshots");
-        this.snapshots = response.data.snapshots || [];
+        const response = await configurationService.listSnapshots();
+        this.snapshots = response.snapshots || [];
+        if (!this.snapshots.some((s) => s.id === this.baselineId)) this.baselineId = "";
+        if (!this.snapshots.some((s) => s.id === this.targetId)) this.targetId = "";
+        this.clearResult();
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("compare.load_failed"));
+        this.$message.error(error.message || this.$t("compare.load_failed"));
       } finally {
         this.loadingSnapshots = false;
       }
@@ -190,14 +193,14 @@ export default {
       if (!this.canCompare) return;
       this.comparing = true;
       try {
-        const response = await apiClient.post("/api/compare-configurations", {
+        const response = await comparisonService.compare({
           baseline_id: this.baselineId,
           target_id: this.targetId,
         });
-        this.result = response.data;
+        this.result = response;
         this.activeTables = this.changedTables.slice(0, 1).map((table) => table.table_name);
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("compare.failed"));
+        this.$message.error(error.message || this.$t("compare.failed"));
       } finally {
         this.comparing = false;
       }

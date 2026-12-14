@@ -17,6 +17,7 @@
       </nav>
 
       <div class="global-header-end">
+        <WorkspaceMenu v-if="capabilities.localFiles" />
         <el-dropdown trigger="hover" @command="setLang">
           <button
             type="button"
@@ -62,6 +63,7 @@
         </el-dropdown>
 
         <a
+          v-if="capabilities.server"
           href="https://github.com/wzklhk/mml-manager"
           target="_blank"
           rel="noopener noreferrer"
@@ -82,6 +84,8 @@
 </template>
 
 <script setup>
+import WorkspaceMenu from "./WorkspaceMenu.vue";
+import { capabilities } from "../../config/capabilities";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, inject } from "vue";

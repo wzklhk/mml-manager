@@ -1,25 +1,29 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import { resolve } from "path";
+import { resolve } from "node:path";
+import { runtime, root } from "./mode.mjs";
+import { singleFile } from "./single-file.js";
 
-export default defineConfig(({ command }) => ({
-  plugins: [vue()],
-
-  // 生产环境：前端静态文件由 FastAPI 在 /static 路径下提供
-  base: command === "serve" ? "/" : "/static/",
-
-  build: {
-    outDir: resolve(__dirname, "../backend/src/app/static"),
-    emptyOutDir: true,
-  },
-
-  server: {
-    port: 8080,
-    proxy: {
-      "/api": {
-        target: "http://localhost:5000",
-        changeOrigin: true,
-      },
+export default defineConfig(({ command, mode }) => {
+  const { standalone, storage, outDir, apiBase } = runtime(process.env, mode);
+  return {
+    envPrefix: [],
+    // Prebundle worker dependencies before the first import so Vite will not reload a dirty workspace.
+    optimizeDeps: standalone ? { include: ["exceljs", "papaparse", "fflate", "ipaddr.js"] } : undefined,
+    plugins: [vue(), standalone && singleFile(storage)],
+    base: standalone ? "./" : command === "serve" ? "/" : "/static/",
+    define: {
+      __STANDALONE__: standalone,
+      __STORAGE__: JSON.stringify(storage),
+      "import.meta.env.VITE_API_BASE_URL": JSON.stringify(apiBase),
     },
-  },
-}));
+    resolve: {
+      alias: { "#mml-adapter": resolve(root, "frontend/src/repositories", standalone ? "local.js" : "api.js") },
+    },
+    build: { outDir, emptyOutDir: !standalone },
+    server: {
+      port: 8080,
+      proxy: standalone ? undefined : { "/api": { target: "http://localhost:5000", changeOrigin: true } },
+    },
+  };
+});
