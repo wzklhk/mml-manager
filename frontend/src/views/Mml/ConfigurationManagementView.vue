@@ -17,8 +17,9 @@
             accept=".mml,.txt,.csv,.xlsx"
             multiple
             :show-file-list="false"
-            :before-upload="beforeImport"
-            :http-request="importConfiguration"
+            :auto-upload="false"
+            :on-change="queueImport"
+            ref="uploader"
             :disabled="importing"
           >
             <el-button type="primary" :loading="importing">
@@ -125,7 +126,7 @@
 </template>
 
 <script>
-import apiClient from "../../api/client";
+import { configurationService } from "../../services";
 
 export default {
   name: "ConfigurationManagementView",
@@ -135,8 +136,8 @@ export default {
     search: "",
     loading: false,
     importing: false,
-    pendingImports: 0,
-    successfulImports: 0,
+    importQueue: [],
+
     exportingId: "",
   }),
   computed: {
@@ -167,15 +168,18 @@ export default {
   activated() {
     this.loadConfigurations();
   },
+  beforeUnmount() {
+    clearTimeout(this.importTimer);
+  },
   methods: {
     async loadConfigurations() {
       this.loading = true;
       try {
-        const response = await apiClient.get("/api/snapshots");
-        this.configurations = response.data.snapshots || [];
-        this.activeId = response.data.active_id || "";
+        const response = await configurationService.listSnapshots();
+        this.configurations = response.snapshots || [];
+        this.activeId = response.active_id || "";
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("configurationManagement.loadFailed"));
+        this.$message.error(error.message || this.$t("configurationManagement.loadFailed"));
       } finally {
         this.loading = false;
       }
@@ -193,51 +197,36 @@ export default {
             inputValidator: (value) => Boolean(value?.trim()) || this.$t("header.config_name_required"),
           },
         );
-        await apiClient.post("/api/snapshots", { name: result.value.trim() });
+        await configurationService.createSnapshot(result.value.trim());
         await this.loadConfigurations();
         this.$message.success(this.$t("configurationManagement.createSuccess"));
       } catch (error) {
         if (error === "cancel" || error === "close") return;
-        this.$message.error(
-          error.response?.data?.error || this.$t("configurationManagement.createFailed", { msg: error.message || "" }),
-        );
+        this.$message.error(this.$t("configurationManagement.createFailed", { msg: error.message || "" }));
       }
     },
-    beforeImport(file) {
-      const supported = [".mml", ".txt", ".csv", ".xlsx"].some((extension) =>
-        file.name.toLocaleLowerCase().endsWith(extension),
-      );
-      if (!supported) this.$message.error(this.$t("header.only_import_file"));
-      return supported;
+    queueImport(file) {
+      this.importQueue.push(file.raw);
+      // Element Plus reports one change per file in the same picker event.
+      clearTimeout(this.importTimer);
+      this.importTimer = setTimeout(() => this.importConfiguration(), 0);
     },
-    async importConfiguration({ file }) {
-      if (this.pendingImports === 0) {
-        this.successfulImports = 0;
-      }
-      this.pendingImports += 1;
+    async importConfiguration() {
+      const files = this.importQueue.splice(0);
+      this.$refs.uploader.clearFiles();
       this.importing = true;
       try {
-        const form = new FormData();
-        form.append("file", file);
-        await apiClient.post("/api/import-mml", form);
-        this.successfulImports += 1;
-      } catch (error) {
-        this.$message.error(
-          error.response?.data?.error || this.$t("configurationManagement.importFailed", { msg: error.message || "" }),
+        await configurationService.importFiles(files);
+        await this.loadConfigurations();
+        this.$message.success(
+          files.length === 1
+            ? this.$t("configurationManagement.importSuccess")
+            : this.$t("configurationManagement.importBatchSuccess", { count: files.length }),
         );
+      } catch (error) {
+        this.$message.error(this.$t("configurationManagement.importFailed", { msg: error.message }));
       } finally {
-        this.pendingImports -= 1;
-        if (this.pendingImports === 0) {
-          await this.loadConfigurations();
-          this.importing = false;
-          if (this.successfulImports > 0) {
-            this.$message.success(
-              this.successfulImports === 1
-                ? this.$t("configurationManagement.importSuccess")
-                : this.$t("configurationManagement.importBatchSuccess", { count: this.successfulImports }),
-            );
-          }
-        }
+        this.importing = false;
       }
     },
     async renameConfiguration(configuration) {
@@ -256,14 +245,12 @@ export default {
         );
         const name = result.value.trim();
         if (name === configuration.name) return;
-        await apiClient.put(`/api/snapshots/${configuration.id}`, { name });
+        await configurationService.renameSnapshot(configuration.id, name);
         await this.loadConfigurations();
         this.$message.success(this.$t("configurationManagement.renameSuccess"));
       } catch (error) {
         if (error === "cancel" || error === "close") return;
-        this.$message.error(
-          error.response?.data?.error || this.$t("configurationManagement.renameFailed", { msg: error.message || "" }),
-        );
+        this.$message.error(this.$t("configurationManagement.renameFailed", { msg: error.message || "" }));
       }
     },
     async deleteConfiguration(configuration) {
@@ -278,48 +265,23 @@ export default {
             type: "warning",
           },
         );
-        await apiClient.post(`/api/snapshots/${configuration.id}/delete`);
+        await configurationService.deleteSnapshot(configuration.id);
         await this.loadConfigurations();
         this.$message.success(this.$t("configurationManagement.deleteSuccess"));
       } catch (error) {
         if (error === "cancel" || error === "close") return;
-        this.$message.error(
-          error.response?.data?.error || this.$t("configurationManagement.deleteFailed", { msg: error.message || "" }),
-        );
+        this.$message.error(this.$t("configurationManagement.deleteFailed", { msg: error.message || "" }));
       }
     },
     async exportConfiguration(configuration, format) {
       this.exportingId = configuration.id;
       try {
-        const response = await apiClient.post(
-          "/api/export",
-          { format, snapshot_id: configuration.id },
-          { responseType: "blob" },
-        );
-        const disposition = response.headers["content-disposition"] || "";
-        const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-        const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1];
-        const filename = encodedName ? decodeURIComponent(encodedName) : plainName || `${configuration.name}.${format}`;
-        const url = window.URL.createObjectURL(response.data);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-        const count = Number(response.headers["x-export-count"]) || configuration.command_count;
+        const count =
+          (await configurationService.exportFile({ format, snapshot_id: configuration.id })) ||
+          configuration.command_count;
         this.$message.success(this.$t("configurationManagement.exportSuccess", { count }));
       } catch (error) {
-        let message = error.response?.data?.error || error.message;
-        if (error.response?.data instanceof Blob) {
-          try {
-            const payload = JSON.parse(await error.response.data.text());
-            message = payload.error || message;
-          } catch (_) {
-            // Keep the transport error when the response body is not JSON.
-          }
-        }
+        const message = error.message;
         this.$message.error(this.$t("configurationManagement.exportFailed", { msg: message || "" }));
       } finally {
         this.exportingId = "";

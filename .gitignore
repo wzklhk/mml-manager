@@ -258,3 +258,6 @@ backend/src/app/static/
 
 # Local Codex repository instructions
 AGENTS.md
+
+# Portable offline projects contain user data
+*.mmlproj

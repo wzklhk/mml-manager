@@ -73,6 +73,23 @@ async def import_mml(
         await file.close()
 
 
+@api.post("/import-batch")
+async def import_batch(files: list[UploadFile] = File(...), network_element: str | None = Form(default=None)):
+    try:
+        if not all(_is_import_file(file) for file in files):
+            return _error("只支持 .mml、.txt、.csv 或 .xlsx 格式文件", 400)
+        if any((file.size or 0) > MAX_COMPARE_FILE_SIZE for file in files):
+            return _error("单个文件不能超过 20 MB", 413)
+        return await run_in_threadpool(mml_service.import_batch, files, network_element)
+    except ValueError as exc:
+        return _error(str(exc), 400)
+    except Exception:
+        return _error("批量导入失败", 400)
+    finally:
+        for file in files:
+            await file.close()
+
+
 @api.post("/compare-mml")
 async def compare_mml(
     baseline: UploadFile | None = File(default=None),

@@ -104,7 +104,7 @@ import TableDetail from "../../components/TableDetail.vue";
 import EditDialog from "../../components/EditDialog.vue";
 import AddTableDialog from "../../components/AddTableDialog.vue";
 import ExportPreviewDialog from "../../components/ExportPreviewDialog.vue";
-import apiClient from "../../api/client";
+import { configurationService } from "../../services";
 import { formatMmlValue, parseMmlValue } from "../../utils/mmlValue";
 
 export default {
@@ -232,9 +232,9 @@ export default {
 
     async loadSnapshots() {
       try {
-        const res = await apiClient.get("/api/snapshots");
-        this.snapshots = res.data.snapshots;
-        this.activeSnapshotId = res.data.active_id || "";
+        const res = await configurationService.listSnapshots();
+        this.snapshots = res.snapshots;
+        this.activeSnapshotId = res.active_id || "";
       } catch (e) {
         this.$message.error(this.$t("msg.load_snapshots_fail", { msg: e.message }));
       }
@@ -249,8 +249,8 @@ export default {
           inputPlaceholder: this.$t("header.new_config_placeholder"),
           inputValidator: (value) => Boolean(value?.trim()) || this.$t("header.config_name_required"),
         });
-        const response = await apiClient.post("/api/snapshots", { name: result.value.trim() });
-        this.activeSnapshotId = response.data.snapshot.id;
+        const response = await configurationService.createSnapshot(result.value.trim());
+        this.activeSnapshotId = response.snapshot.id;
         this.backToOverview();
         await this.loadSnapshots();
         await this.loadTables();
@@ -258,14 +258,14 @@ export default {
         this.$message.success(this.$t("msg.create_config_success"));
       } catch (e) {
         if (e === "cancel" || e === "close") return;
-        this.$message.error(this.$t("msg.create_config_fail", { msg: e.response?.data?.error || e.message }));
+        this.$message.error(this.$t("msg.create_config_fail", { msg: e.message }));
       }
     },
 
     async switchSnapshot(snapshotId, syncRoute = true) {
       if (!snapshotId || snapshotId === this.activeSnapshotId) return;
       try {
-        await apiClient.post(`/api/snapshots/${snapshotId}/activate`);
+        await configurationService.activateSnapshot(snapshotId);
         this.activeSnapshotId = snapshotId;
         this.backToOverview();
         await this.loadTables();
@@ -293,12 +293,12 @@ export default {
         );
         const name = result.value.trim();
         if (name === snapshot.name) return;
-        await apiClient.put(`/api/snapshots/${snapshotId}`, { name });
+        await configurationService.renameSnapshot(snapshotId, name);
         await this.loadSnapshots();
         this.$message.success(this.$t("msg.rename_config_success"));
       } catch (e) {
         if (e === "cancel" || e === "close") return;
-        this.$message.error(this.$t("msg.rename_config_fail", { msg: e.response?.data?.error || e.message }));
+        this.$message.error(this.$t("msg.rename_config_fail", { msg: e.message }));
       }
     },
 
@@ -316,15 +316,15 @@ export default {
       )
         .then(async () => {
           try {
-            const response = await apiClient.post(`/api/snapshots/${snapshotId}/delete`);
-            this.activeSnapshotId = response.data.active_id || "";
+            const response = await configurationService.deleteSnapshot(snapshotId);
+            this.activeSnapshotId = response.active_id || "";
             this.backToOverview();
             await this.loadSnapshots();
             await this.loadTables();
             await this.syncSnapshotRoute(this.activeSnapshotId);
             this.$message.success(this.$t("msg.delete_snapshot_success"));
           } catch (e) {
-            this.$message.error(this.$t("msg.delete_snapshot_fail", { msg: e.response?.data?.error || e.message }));
+            this.$message.error(this.$t("msg.delete_snapshot_fail", { msg: e.message }));
           }
         })
         .catch(() => {});
@@ -332,8 +332,8 @@ export default {
 
     async loadTables() {
       try {
-        const res = await apiClient.get("/api/tables");
-        this.tables = res.data.tables;
+        const res = await configurationService.listTables();
+        this.tables = res.tables;
         this.syncTablePagination();
       } catch (e) {
         this.$message.error(this.$t("msg.load_tables_fail", { msg: e.message }));
@@ -375,23 +375,23 @@ export default {
         };
         let response;
         if (originalTableName) {
-          response = await apiClient.put("/api/tables", {
+          response = await configurationService.updateTable({
             ...payload,
             original_table_name: originalTableName,
             column_mapping: columnMapping,
           });
         } else {
-          response = await apiClient.post("/api/tables", payload);
+          response = await configurationService.createTable(payload);
         }
         this.addTableDialogVisible = false;
         this.editingTable = null;
         await this.loadTables();
         this.$message.success(this.$t(originalTableName ? "msg.edit_table_success" : "msg.add_table_success"));
-        this.enterTable(response.data.table);
+        this.enterTable(response.table);
       } catch (e) {
         this.$message.error(
           this.$t(originalTableName ? "msg.edit_table_fail" : "msg.add_table_fail", {
-            msg: e.response?.data?.error || e.message,
+            msg: e.message,
           }),
         );
       }
@@ -410,11 +410,11 @@ export default {
       )
         .then(async () => {
           try {
-            await apiClient.post("/api/tables/delete", { table_name: table.table_name });
+            await configurationService.deleteTable(table.table_name);
             await this.loadTables();
             this.$message.success(this.$t("msg.delete_table_success"));
           } catch (e) {
-            this.$message.error(this.$t("msg.delete_table_fail", { msg: e.response?.data?.error || e.message }));
+            this.$message.error(this.$t("msg.delete_table_fail", { msg: e.message }));
           }
         })
         .catch(() => {});
@@ -469,11 +469,11 @@ export default {
           params.sort_by = this.sort.prop;
           params.sort_order = this.sort.order;
         }
-        if (Object.keys(this.columnFilters).length) params.filters = JSON.stringify(this.columnFilters);
-        const res = await apiClient.get("/api/configs", { params });
-        this.configs = res.data.configs;
-        this.pagination.total = res.data.total;
-        this.pagination.page = res.data.page;
+        if (Object.keys(this.columnFilters).length) params.filters = this.columnFilters;
+        const res = await configurationService.queryConfigs(params);
+        this.configs = res.configs;
+        this.pagination.total = res.total;
+        this.pagination.page = res.page;
         if (this.configs.length > 0) {
           const keys = Object.keys(this.configs[0].config_data);
           if (keys.length !== this.currentColumns.length) {
@@ -492,7 +492,7 @@ export default {
     },
     async handleUploadSuccess(response) {
       this.uploading = false;
-      this.$message.success(response.message);
+      this.$message.success(this.$t("configurationManagement.importSuccess"));
       await this.loadSnapshots();
       this.backToOverview();
       await this.loadTables();
@@ -526,13 +526,13 @@ export default {
         .then(async () => {
           try {
             const ids = this.selectedRows.map((r) => r.id);
-            await apiClient.post("/api/configs/batch-delete", { table_name: this.selectedTable, ids });
+            await configurationService.batchDelete({ table_name: this.selectedTable, ids });
             this.$message.success(this.$t("msg.batch_delete_success", { count: ids.length }));
             this.clearSelectedRows();
             this.loadConfigs();
             this.loadTables();
           } catch (e) {
-            this.$message.error(this.$t("msg.batch_delete_fail", { msg: e.response?.data?.error || e.message }));
+            this.$message.error(this.$t("msg.batch_delete_fail", { msg: e.message }));
           }
         })
         .catch(() => {});
@@ -540,32 +540,11 @@ export default {
 
     async downloadExport(format, payload, successCount) {
       try {
-        const res = await apiClient.post("/api/export", { format, ...payload }, { responseType: "blob" });
-        const disposition = res.headers["content-disposition"] || "";
-        const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-        const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1];
-        const filename = encodedName ? decodeURIComponent(encodedName) : plainName || `export.${format}`;
-        const url = window.URL.createObjectURL(res.data);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-        const count = Number(res.headers["x-export-count"]) || successCount;
+        const count = (await configurationService.exportFile({ format, ...payload })) || successCount;
         this.$message.success(this.$t("msg.export_success", { count }));
         return true;
       } catch (e) {
-        let msg = e.response?.data?.error || e.message;
-        if (e.response?.data instanceof Blob) {
-          try {
-            const error = JSON.parse(await e.response.data.text());
-            msg = error.error || msg;
-          } catch (_) {
-            // Keep the transport error when the response is not JSON.
-          }
-        }
+        const msg = e.message;
         this.$message.error(this.$t("msg.export_fail", { msg }));
         return false;
       }
@@ -586,16 +565,17 @@ export default {
       this.exportPreviewVisible = true;
     },
 
-    exportAll(format) {
-      const count = this.tables.reduce((total, table) => total + table.count, 0);
+    exportAll(format, scope = "all") {
+      const tables = scope === "table" ? this.tables.filter((t) => t.table_name === this.selectedTable) : this.tables;
+      const count = tables.reduce((total, table) => total + table.count, 0);
       this.pendingExport = {
         format,
-        scope: "all",
+        scope,
         count,
-        payload: {},
+        payload: scope === "table" ? { table_name: this.selectedTable } : {},
         rows: [],
         columns: [],
-        tables: [...this.tables],
+        tables: [...tables],
       };
       this.exportPreviewVisible = true;
     },
@@ -654,10 +634,10 @@ export default {
           }
         }
         if (this.isNewRow) {
-          await apiClient.post("/api/configs", { table_name: this.selectedTable, config_data: configData });
+          await configurationService.addConfig({ table_name: this.selectedTable, config_data: configData });
           this.$message.success(this.$t("msg.add_success"));
         } else {
-          await apiClient.put(`/api/configs/${this.editForm._id}`, {
+          await configurationService.updateConfig(this.editForm._id, {
             table_name: this.selectedTable,
             config_data: configData,
           });
@@ -667,7 +647,7 @@ export default {
         this.loadConfigs();
         this.loadTables();
       } catch (e) {
-        this.$message.error(this.$t("msg.save_fail", { msg: e.response?.data?.error || e.message }));
+        this.$message.error(this.$t("msg.save_fail", { msg: e.message }));
       }
     },
 
@@ -680,7 +660,7 @@ export default {
       })
         .then(async () => {
           try {
-            await apiClient.delete(`/api/configs/${row.id}`, { params: { table_name: this.selectedTable } });
+            await configurationService.deleteConfig(row.id, this.selectedTable);
             this.$message.success(this.$t("msg.delete_success"));
             this.loadConfigs();
           } catch (e) {

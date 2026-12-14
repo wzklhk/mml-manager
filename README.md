@@ -1,6 +1,6 @@
 # MML Manager
 
-面向核心网网元配置运维的本地 B/S 工具，用于整理、检索、转换和对比复杂的 MML 配置。
+面向核心网网元配置运维的双模式工具，用于整理、检索、转换和对比复杂的 MML 配置。
 
 ## 功能摘要
 
@@ -10,31 +10,28 @@
 - 支持将选中配置、当前命令表或全部配置导出为 MML、CSV、Excel
 - 基线与现网 MML 的新增、删除、修改及字段级对比
 - 完整解析 `ADD`/`SET`，兼容含空格命令名、单双引号值、UTF-8 与 GB18030
-- 导入会按网元/文件创建彼此隔离、可切换和删除的 SQLite 配置集；查看、编辑、删除和导出均操作当前配置集
-- 配置集、编辑结果及当前活动配置均持久化到 SQLite，服务重启后可恢复
-- 查询采用有容量上限的进程内 LRU 缓存，未命中时读取 SQLite；写操作同步更新数据库并刷新相关缓存
+- 导入会按网元/文件创建彼此隔离、可切换和删除的配置集；查看、编辑、删除和导出均操作当前配置集
+- 服务器版使用 SQLite，离线版使用可移植的 .mmlproj 文件或 IndexedDB
+- 服务器查询采用有容量上限的进程内 LRU 缓存，未命中时读取 SQLite；写操作同步更新数据库并刷新相关缓存
 - Vue 3 + Element Plus 界面，支持中英文、明暗主题和模块化工作台
 
 ## 快速启动
 
-要求已安装 Python 3、Node.js 和 npm。在项目根目录运行：
+已有离线 HTML 时，直接双击 `dist/standalone/index.html`。将配置导入后，使用右上角的「工作区」菜单保存。复制 HTML 只会复制应用，迁移数据请另带 `.mmlproj`。
 
-```powershell
-# Windows PowerShell
-.\run.ps1
-```
+从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认启动服务器。终端环境变量优先。
 
-```bash
-# Linux / macOS
-chmod +x run.sh
-./run.sh
-```
+| 目标 | 根目录 `.env` 配置 | 运行结果 |
+| --- | --- | --- |
+| 服务器 | `APP_MODE=server` | 构建并持续运行 FastAPI，访问 http://localhost:5000 |
+| 离线文件 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=file` | 输出一个 HTML，手动保存工作区 |
+| 离线自动保存 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=indexeddb` | 输出一个 HTML，使用浏览器本地数据库 |
 
-无参数运行脚本时，每次都会执行 `npm run build` 重新打包前端，然后启动 FastAPI。启动后访问 `http://localhost:5000`。
+在项目根目录执行 `.\run.ps1`（Windows）或 `bash run.sh`（Linux/macOS）。追加 `build` 仅构建，`start` 复用已有产物，`dev` 热更新，`test` 测试，`help` 查看帮助。离线版仅在开发调试时运行 Vite，正常构建后打印路径并退出。
 
-前端没有变化且已有 `backend/src/app/static` 构建产物时，可使用 `.\run.ps1 start` 或 `./run.sh start` 跳过打包；日常开发使用 `.\run.ps1 dev` 或 `./run.sh dev`，由 Vite 提供热更新。
-
-更多启动方式、环境配置和 API 地址见 Wiki 的[快速开始](https://github.com/wzklhk/mml-manager/wiki/Getting-Started)。
+- [离线操作与备份](docs/STANDALONE.md) · [安装和部署](docs/DEPLOYMENT.md)
+- [运行架构](docs/ARCHITECTURE.md) · [接口与工作区格式](docs/API_CONTRACT.md) · [测试](docs/TESTING.md)
+- [模型驱动的业务分析](docs/model-driven-analysis.md)
 
 ## 命令行转换
 
@@ -78,7 +75,7 @@ python -m app.cli.to_sql ..\data\config.mml -o ..\data\config.sql -d config.db
 
 ## 文档
 
-完整的使用、架构、接口和实现文档统一维护在 [MML Manager Wiki](https://github.com/wzklhk/mml-manager/wiki)：
+更多历史资料见 [MML Manager Wiki](https://github.com/wzklhk/mml-manager/wiki)：
 
 - [快速开始](https://github.com/wzklhk/mml-manager/wiki/Getting-Started)
 - [命令行转换：MML 转表格、JSON、SQL/SQLite](https://github.com/wzklhk/mml-manager/wiki/Command-Line-Conversion)
@@ -87,5 +84,3 @@ python -m app.cli.to_sql ..\data\config.mml -o ..\data\config.sql -d config.db
 - [HTTP API](https://github.com/wzklhk/mml-manager/wiki/HTTP-API)
 - [MML 配置对比](https://github.com/wzklhk/mml-manager/wiki/MML-Comparison)
 - [项目路线图](https://github.com/wzklhk/mml-manager/wiki/Roadmap)
-
-> README 仅保留项目摘要；具体实现细节请更新到 Wiki。

@@ -1,12 +1,15 @@
 <template>
   <el-config-provider :locale="elementLocale">
     <RouterView v-slot="{ Component }">
-      <KeepAlive><component :is="Component" /></KeepAlive>
+      <KeepAlive :key="project?.state.generation"><component :is="Component" /></KeepAlive>
     </RouterView>
   </el-config-provider>
 </template>
 
 <script setup>
+import { workspaceService as project } from "./services";
+import { ElMessage } from "element-plus";
+import { preference } from "./utils/preferences";
 import { computed, provide, readonly, ref, watchEffect } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -16,6 +19,15 @@ import { applyTheme, themes } from "./appearance/themes";
 
 const { locale, t } = useI18n();
 const route = useRoute();
+if (project)
+  watchEffect(() => {
+    if (project.state.fallback || project.state.failed)
+      ElMessage.error({
+        message: t(project.state.failed ? "project.failed" : "project.unavailable"),
+        duration: 0,
+        showClose: true,
+      });
+  });
 watchEffect(() => {
   document.title = t(route.meta.title || "workspace.home") + " · mml-manager";
   document.documentElement.lang = locale.value === "zh" ? "zh-CN" : "en";
@@ -36,7 +48,7 @@ function setTheme(themeId) {
     return;
   }
   currentTheme.value = themeId;
-  localStorage.setItem("theme", themeId);
+  preference("theme", themeId);
 
   // Keep transitions disabled until the new theme has been painted once.
   themeSwitchFrame = window.requestAnimationFrame(() => {
@@ -49,7 +61,7 @@ function setTheme(themeId) {
 function setLang(nextLocale) {
   if (!Object.hasOwn({ zh: true, en: true }, nextLocale)) return;
   locale.value = nextLocale;
-  localStorage.setItem("locale", nextLocale);
+  preference("locale", nextLocale);
 }
 
 provide("appearance", { currentTheme: readonly(currentTheme), themes, setTheme, setLang });

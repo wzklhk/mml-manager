@@ -61,6 +61,33 @@ class PersistentConfigStore:
             "command_count": total,
         }, table_names
 
+    def add_batch(self, sources, network_element=None):
+        repository.init_snapshot_schema()
+        results = []
+        with self._lock:
+            with repository.DatabaseConnection() as db:
+                for name, commands in sources:
+                    item = {
+                        "id": uuid4().hex,
+                        "name": name,
+                        "network_element": (network_element or Path(name).stem or "未命名网元").strip(),
+                        "loaded_at": datetime.now().isoformat(),
+                    }
+                    tables, total = repository.insert_snapshot_stream(
+                        item["id"], name, item["network_element"], item["loaded_at"], commands, db
+                    )
+                    item.update(table_count=len(tables), command_count=total)
+                    results.append(
+                        {
+                            "snapshot": item,
+                            "tables": tables,
+                            "total_count": total,
+                            "message": f"成功导入并持久化 {total} 条配置",
+                        }
+                    )
+            self._cache.invalidate()
+        return results
+
     def list_snapshots(self):
         cached = self._cache.get(("snapshots",))
         if cached is not None:

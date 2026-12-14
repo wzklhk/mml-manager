@@ -288,6 +288,20 @@ def import_configuration_stream(binary_stream, name: str, network_element: str |
     }
 
 
+def import_batch(files, network_element=None):
+    def sources():
+        for file in files:
+            name = _uploaded_file_name(file.filename)
+            if name.lower().endswith(".xlsx"):
+                yield name, _iter_excel_commands(file.file)
+            elif name.lower().endswith(".csv"):
+                yield name, _iter_csv_commands(file.file, name)
+            else:
+                yield name, parse_mml_stream(io.StringIO(decode_mml_bytes(file.file.read())))
+
+    return store.add_batch(sources(), network_element)
+
+
 def import_mml_text(text: str, name: str = "未命名配置", network_element: str | None = None) -> Dict:
     """Parse text, persist an isolated configuration set, and make it active."""
     tables = _parse_mml_text(text)
@@ -469,7 +483,10 @@ def delete_config(table_name: str, config_id: int) -> bool:
 
 
 def batch_delete_configs(table_name: str, ids: List[int]) -> int:
-    return store.delete(table_name, ids)
+    count = store.delete(table_name, ids)
+    if not count:
+        raise ValueError("配置不存在")
+    return count
 
 
 def _normalize_table_definition(

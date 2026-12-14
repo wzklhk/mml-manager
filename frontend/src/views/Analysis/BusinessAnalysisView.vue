@@ -227,7 +227,7 @@
 
 <script>
 import { RouterLink } from "vue-router";
-import apiClient from "../../api/client";
+import { configurationService, modelService, analysisService } from "../../services";
 
 export default {
   name: "BusinessAnalysisView",
@@ -256,19 +256,25 @@ export default {
       return this.result?.businesses.filter((business) => business.matched).length || 0;
     },
   },
-  mounted() {
+  activated() {
     this.loadSources();
   },
   methods: {
     async loadSources() {
       this.loadingSources = true;
       try {
-        const [models, snapshots] = await Promise.all([apiClient.get("/api/models"), apiClient.get("/api/snapshots")]);
-        this.models = models.data.models || [];
-        this.snapshots = snapshots.data.snapshots || [];
+        const [models, snapshots] = await Promise.all([
+          modelService.listModels(),
+          configurationService.listSnapshots(),
+        ]);
+        this.models = models.models || [];
+        this.snapshots = snapshots.snapshots || [];
+        if (!this.snapshots.some((s) => s.id === this.snapshotId)) this.snapshotId = "";
+        if (!this.activeModels.some((m) => m.id === this.modelId)) this.modelId = "";
+        this.clearResult();
         if (this.activeModels.length === 1) this.modelId = this.activeModels[0].id;
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("businessAnalysis.loadFailed"));
+        this.$message.error(error.message || this.$t("businessAnalysis.loadFailed"));
       } finally {
         this.loadingSources = false;
       }
@@ -278,7 +284,7 @@ export default {
     },
     async readConfigFile(uploadFile) {
       try {
-        this.configSource = await uploadFile.raw.text();
+        this.configSource = await analysisService.readFile(uploadFile.raw);
         this.clearResult();
       } catch {
         this.$message.error(this.$t("businessAnalysis.readFileFailed"));
@@ -295,11 +301,11 @@ export default {
         const payload = { model_id: this.modelId, config_type: "mml" };
         if (this.sourceMode === "snapshot") payload.snapshot_id = this.snapshotId;
         else payload.config_source = this.configSource;
-        const response = await apiClient.post("/api/business-analysis", payload);
-        this.result = response.data;
+        const response = await analysisService.analyze(payload);
+        this.result = response;
         this.resultTab = "relations";
       } catch (error) {
-        this.$message.error(error.response?.data?.error || this.$t("businessAnalysis.analysisFailed"));
+        this.$message.error(error.message || this.$t("businessAnalysis.analysisFailed"));
       } finally {
         this.analyzing = false;
       }
