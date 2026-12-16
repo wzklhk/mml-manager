@@ -1,0 +1,44 @@
+name: 发布离线版到 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 构建并校验离线版
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/standalone
+
+  deploy:
+    name: 发布到 GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

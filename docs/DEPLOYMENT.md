@@ -32,6 +32,12 @@ Windows 使用 `.\run.ps1`，Linux 和 macOS 使用 `bash run.sh`，参数相同
 
 不要直接打开服务器版的静态入口。开发时默认 Vite 端口 8080，`/api` 代理到 `http://localhost:5000`。若修改后端端口，请同步设置开发代理或公开 API 基址。离线分发请使用 [单文件说明](STANDALONE.md)。
 
+## GitHub Pages
+
+推送到 `main` 时，`.github/workflows/pages.yml` 独立构建并校验 `standalone` 版，使用 `file` 手动保存。校验通过后仅发布 `dist/standalone` 到 [GitHub Pages](https://wzklhk.github.io/mml-manager/)。仓库 Settings → Pages 的发布来源设为 GitHub Actions，无需更新 `gh-pages` 分支。
+
+服务器仍由 `.github/workflows/deploy.yml` 单独构建和部署。
+
 ## 服务器
 
 默认 YAML 位于 `backend/src/app/resources/config.yaml`。FastAPI 提供首页、`/static/` 和现有 HTTP API，默认地址为 `http://localhost:5000`。访问 `/api/health` 检查服务，`/docs` 查看交互式接口文档。启动器使用 `backend/.venv`，进程持续运行到手动停止。已有部署包可用 `bash run.sh start`，也可在已安装后端的 Python 环境中直接运行 `python -m app.main`。
