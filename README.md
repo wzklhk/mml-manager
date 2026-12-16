@@ -19,7 +19,9 @@
 
 已有离线 HTML 时，直接双击 `dist/standalone/index.html`。将配置导入后，使用右上角的「工作区」菜单保存。复制 HTML 只会复制应用，迁移数据请另带 `.mmlproj`。
 
-从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认启动服务器。终端环境变量优先。
+从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认启动服务器。
+
+可用 `.\run.ps1 APP_MODE=server` 临时启动服务器，或用 `.\run.ps1 build APP_MODE=standalone STANDALONE_STORAGE=indexeddb` 构建自动保存的离线版。手动保存可指定 `STANDALONE_STORAGE=file`。两个参数均可单独使用，放在子命令前后均可，仅本次生效。省略的参数优先读取终端环境变量，再读取根目录 `.env`。
 
 | 目标 | 根目录 `.env` 配置 | 运行结果 |
 | --- | --- | --- |

@@ -17,6 +17,10 @@
 
 Windows 使用 `.\run.ps1`，Linux 和 macOS 使用 `bash run.sh`，参数相同。
 
+可在子命令前后指定 `APP_MODE` 和 `STANDALONE_STORAGE`，每个参数最多指定一次。命令行参数仅本次生效，优先于环境变量和根目录 `.env`，省略的参数沿用原配置。
+
+例如，`.\run.ps1 APP_MODE=server dev` 启动服务器开发环境，`bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=indexeddb` 构建自动保存的离线版。已配置离线模式时，可直接用 `.\run.ps1 STANDALONE_STORAGE=file build` 构建手动保存版。存储参数只在离线模式生效，切换存储方式需重新构建。
+
 | 参数 | server | standalone |
 | --- | --- | --- |
 | 无参数或 default | 构建后持续运行 FastAPI | 构建、校验、打印路径并退出 |

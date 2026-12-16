@@ -5,9 +5,8 @@ import { createHash } from "node:crypto";
 import { root, runtime } from "../frontend/mode.mjs";
 import { verify } from "../frontend/single-file.js";
 
-const [command = "default", ...extra] = process.argv.slice(2);
 const usage =
-  "run.ps1 / bash run.sh [default|build|start|dev|test|help]\nAPP_MODE=server (FastAPI) | standalone (HTML)\nSTANDALONE_STORAGE=file | indexeddb";
+  "run.ps1 / bash run.sh [APP_MODE=server|standalone] [STANDALONE_STORAGE=file|indexeddb] [default|build|start|dev|test|help]\nOptions may appear before or after the command and override the environment for this run.\nSTANDALONE_STORAGE applies only in standalone mode.";
 const win = process.platform === "win32";
 const front = resolve(root, "frontend"),
   back = resolve(root, "backend");
@@ -51,13 +50,32 @@ function python() {
   return py;
 }
 async function main() {
+  const argv = process.argv.slice(2);
+  const args = [];
+  const overrides = {};
+  for (const arg of argv) {
+    const option = arg.match(/^(APP_MODE|STANDALONE_STORAGE)=(.*)$/);
+    if (!option) {
+      args.push(arg);
+      continue;
+    }
+    const [, key, value] = option;
+    if (Object.hasOwn(overrides, key)) throw Error(`Specify ${key} only once`);
+    overrides[key] = value;
+  }
+  const [command = "default", ...extra] = args;
   if (["help", "--help", "-h"].includes(command)) return console.log(usage);
   if (
     extra.length ||
     !["default", "build", "start", "dev", "test"].includes(command)
   )
     throw Error(usage);
+  Object.assign(process.env, overrides);
   const cfg = runtime();
+  console.log(
+    `[run] args=${JSON.stringify(argv)} command=${command} APP_MODE=${cfg.standalone ? "standalone" : "server"}` +
+      (cfg.standalone ? ` STANDALONE_STORAGE=${cfg.storage}` : ""),
+  );
   const page = resolve(cfg.outDir, "index.html");
   const vite = resolve(front, "node_modules/vite/bin/vite.js");
   if (command !== "start" && !existsSync(resolve(front, "package-lock.json")))
