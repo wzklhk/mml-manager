@@ -2,10 +2,7 @@
   <header class="global-header">
     <div class="global-header-inner">
       <RouterLink to="/" class="workspace-brand" aria-label="mml-manager">
-        <svg class="brand-logo" viewBox="0 0 32 28" aria-hidden="true">
-          <path fill="#42b883" d="M1 1h7l8 14 8-14h7L16 27z" />
-          <path fill="#35495e" d="M8 1h5l3 5.3L19 1h5l-8 14z" />
-        </svg>
+        <img class="brand-logo" src="../../assets/logo.svg" alt="" />
         <span>mml-manager</span>
         <span v-if="appVersion" class="brand-version" data-app-version>{{ appVersion }}</span>
       </RouterLink>
