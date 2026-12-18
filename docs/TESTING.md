@@ -1,34 +1,33 @@
-# 回归测试
+# 验证方法
 
-从根目录执行。Windows 示例使用 PowerShell，Bash 可用 `APP_MODE=standalone STANDALONE_STORAGE=file bash run.sh test` 等效运行。安装依赖需要 npm 包源或缓存。浏览器测试使用 playwright-core 调用本机 Chromium、Chrome 或 Edge，可用 `CHROME_PATH` 指定可执行文件。
+在全新 Git 检出中使用 Node.js 24.12+ 的 24.x 和已安装的 Chromium。根目录执行以下命令。Windows 将 bash run.sh 替换为 .\run.ps1。
 
-```powershell
-$env:APP_MODE = 'server'
-.\run.ps1 test
-.\run.ps1 build
-.\backend\.venv\Scripts\python.exe backend/tests/server_browser.py
-
-$env:APP_MODE = 'standalone'
-$env:STANDALONE_STORAGE = 'indexeddb'
-.\run.ps1 test
-$env:STANDALONE_STORAGE = 'file'
-.\run.ps1 test
-.\run.ps1 start
+```sh
+npm ci
+bash run.sh version check
+bash run.sh format:check
+bash run.sh lint
+bash run.sh typecheck
+bash run.sh test
+bash run.sh build --all
+node tests/browser.mjs --perf
+node tests/benchmark.mjs
+node apps/cli/index.ts --version
+bash run.sh release
 ```
 
-最后一次离线测试决定交付 HTML 的存储策略。重新开启终端或清除环境变量后会重新采用根目录 `.env` 配置。
+找不到浏览器时指定 CHROME_PATH 为 Chrome/Chromium 可执行文件路径。release 自带完整检查及非性能浏览器回归。检查最终 checksum 和 dirty，见[发布说明](RELEASE.md)。
 
-## 覆盖范围
+## 自动回归
 
-- `npm test`（在 frontend 执行）运行值编辑、模式校验、编码、类型、CRUD、分页与隔离、表结构、导出再导入、Excel 模板、模型版本、IR 和规则测试。注入持久化失败以检查提交失败时的可见状态。
-- 服务器 `test` 还运行原 pytest 套件、批量回滚、缓存失效后重读、模型旧状态迁移和独立 CLI 的 MML → JSON → MML 检查。测试使用临时 SQLite 路径。迁移测试使用合成旧库，不读取生产数据。
-- `backend/tests/contract.py` 组织同一份 `backend/tests/fixtures/test_sample.mml`、补充边界输入和 `backend/examples` 中的模型及命令，通过标准输入把数据交给 `frontend/tests/contract.mjs`。逐项比较解析、类型、筛选与排序、差异、MML 往返、校验错误、Configuration IR 和业务结果。另用 BOARD.csv 和两端各自生成的 XLSX 表格及模型模板进行交叉读取。忽略运行生成的 ID 和时间。修改 Python 模型定义后，使用后端虚拟环境运行 `python backend/tests/model_contract.py --write`，审核静态契约差异后重测。
-- `backend/tests/server_browser.py` 需要先构建服务器版。它在随机回环端口启动临时 Uvicorn，使用隔离数据库，通过真实页面完成上传、编辑、对比、导出和模型分析，随后关闭测试进程。
-- 离线 `test` 从构建产物以 `file://` 启动 Chrome，禁用网络、监听请求和页面错误。它执行批量失败、两个上传入口、记录编辑、配置隔离和对比、MML 下载、Excel 模板下载与再导入、模型激活和分析。保存工作区后刷新、重新打开并比较完整 JSON。IndexedDB 版另测自动恢复、清空、备份恢复和模拟存储不可用时的降级。
-- 浏览器测试禁用原生文件选择 API 以重复验证下载回退。人工验收系统授权时，请在支持 File System Access API 的浏览器中另存为新文件，修改后保存，再从另一个窗口打开确认。不同浏览器的授权、配额和关闭确认策略需要按部署环境验证。
+- contract.test.js 对照固定的旧版双端结构化基准、编辑结果及 Excel 重读。样本生成背景和差异见[迁移记录](MIGRATION.md)。
+- offline.test.js、mmlValue.test.js 检查值类型、转义、多行、编码、查询、批量失败回滚、工程协议、列更新、模型、IP 转换与规则。
+- cli.test.js 在中文空格路径中运行实际命令，覆盖转换、旧 SQL、二进制 XLS、SQLite 字节不变、关联和错误计数。
+- tooling.test.js 在临时目录更改版本和清理，覆盖锁文件回滚、用户文件、符号链接和 15 个事件组合。生产仓库不执行全量清理。
+- browser.mjs 解压归档、单独写出 HTML，以中文空格路径交叉测试 OneDir 和 OneFile 各自的 file 与 HTTP 子路径。file 使用离线上下文。检查 Hash 刷新、Worker、MML、Excel、编辑隔离、比较、导出再导入、模型与分析、工程保存重开、禁用存储、控制台错误和请求白名单。HTTP OneDir 另测 IndexedDB 恢复，HTTP OneFile 用文件句柄替身模拟授权、取消、拒绝及写入错误。
 
-## 构建检查
+## 性能样本
 
-离线目录只应出现 `index.html`。插件检查 IIFE 单入口、内联样式、无额外资源及 HTTP 适配器排除。离线运行时所有业务操作均应在断网条件下成功。服务器目录应包含带内容哈希的 JS 和 CSS 文件，切换构建模式不应删除另一种模式的产物。
+Linux，AMD EPYC 9V74，Node.js v24.22.3。benchmark.mjs 合成 2 × 100000 行、共 8377779 字节，仅一行不同。一次测量导入 1516 ms、比较 499 ms，进程峰值 RSS 350960 KiB，包含 Node 和测试数据。browser.mjs --perf 在 OneFile 本地页导入 100000 行、4188889 字节，记录从选择文件到列表显示的耗时与动画帧回调。该计数表示导入期间主线程仍可响应，不等同于持续帧率或浏览器内存。数据受运行环境影响，不作为硬性性能承诺。
 
-在 frontend 运行 `npm run format:check:vue`，在安装了后端 dev 依赖的 Python 环境中运行 `python -m black --check backend/src/app backend/tests`。
+本次 OneFile 独立复测耗时 2457 ms，记录到 83 个动画帧回调。

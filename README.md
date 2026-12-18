@@ -1,88 +1,33 @@
 # MML Manager
 
-面向核心网网元配置运维的双模式工具，用于整理、检索、转换和对比复杂的 MML 配置。
+本地 MML 配置管理、转换、比较与模型分析工具。测试版的渠道和版本显示在应用内。处理配置只需支持 Web Worker 的现代浏览器，无需安装运行时或启动服务。
 
-## 功能摘要
+## 打开与保存
 
-- 转换器与 CLI：MML 与 Excel、CSV、SQL、JSON 双向转换
-- Web 界面支持导入 MML/TXT、CSV 和 Excel（`.xlsx`）；Excel 保留原生单元格类型，CSV 自动识别 JSON 标量并将 `001` 等前导零值保留为字符串
-- 配置表查询、按列筛选、排序、分页和编辑；常用字段可固定到表格左侧
-- 支持将选中配置、当前命令表或全部配置导出为 MML、CSV、Excel
-- 基线与现网 MML 的新增、删除、修改及字段级对比
-- 完整解析 `ADD`/`SET`，兼容含空格命令名、单双引号值、UTF-8 与 GB18030
-- 导入会按网元/文件创建彼此隔离、可切换和删除的配置集；查看、编辑、删除和导出均操作当前配置集
-- 服务器版使用 SQLite，离线版使用可移植的 .mmlproj 文件或 IndexedDB
-- 服务器查询采用有容量上限的进程内 LRU 缓存，未命中时读取 SQLite；写操作同步更新数据库并刷新相关缓存
-- Vue 3 + Element Plus 界面，支持中英文、明暗主题和模块化工作台
+1. 双击 OneFile 的 HTML，或解压 OneDir 并打开 `index.html`。保留同级 `assets`。
+2. 从配置管理导入 MML、TXT、XLSX、CSV 或配置 JSON。每个文件建立独立配置集。可用 [示例配置](examples/test_ne_config.mml) 试用。
+3. 点击配置集和表名进行查询、排序和编辑。导出可限定为选中行、单表或整集。比较时分别选择基线与目标。
+4. 在模型管理导入 [示例模型](examples/test_ne_model.json)，校验并启用后，在业务分析选择配置集或输入 MML。
+5. 从工作区菜单保存完整 `.mmlproj`。可授权写回时，只有写入关闭成功才清除未保存标记。浏览器只支持下载时，请确认文件已落盘，下载请求本身不会清除标记。下次从「打开工作区」恢复。**导出配置不能替代工程备份。**
 
-## 快速启动
+默认仅使用内存。刷新前请保存。可显式选择「恢复或启用本地备份」使用当前浏览器和路径的 IndexedDB，可能替换当前内存内容。关闭工程保留已有本地备份，清空本地数据会删除它。备份没有加密，处理敏感数据时注意下载目录和共享浏览器。
 
-已有离线 HTML 时，直接双击 `dist/standalone/index.html`。将配置导入后，使用右上角的「工作区」菜单保存。复制 HTML 只会复制应用，迁移数据请另带 `.mmlproj`。
+## 开发
 
-从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认启动服务器。
+使用 Git、Node.js 24 LTS（24.12 或更高的 24.x）及 npm。仓库根目录执行 `npm ci`。Linux/macOS 用 `bash run.sh`，Windows PowerShell 用 `.\run.ps1`，两者后接相同参数。
 
-可用 `.\run.ps1 APP_MODE=server` 临时启动服务器，或用 `.\run.ps1 build APP_MODE=standalone STANDALONE_STORAGE=indexeddb` 构建自动保存的离线版。手动保存可指定 `STANDALONE_STORAGE=file`。两个参数均可单独使用，放在子命令前后均可，仅本次生效。省略的参数优先读取终端环境变量，再读取根目录 `.env`。
+| 子命令                              | 用途                                             |
+| ----------------------------------- | ------------------------------------------------ |
+| `help`、`dev`、`preview`            | 查看帮助、启动 Vite、预览已构建的 OneDir         |
+| `build` 或 `build --onedir`         | 生成 `dist/onedir/index.html` 及资源             |
+| `build --onefile`、`build --all`    | 生成 `dist/onefile/mml-manager.html` 或两种产物  |
+| `test`、`typecheck`、`lint`         | Vitest、严格类型检查、ESLint                     |
+| `format:check`、`format`            | 只读检查、写入格式                               |
+| `version`、`version check`          | 查看版本与渠道、核对锁文件                       |
+| `version next`、`version set X.Y.Z` | 显式增加 PATCH 或指定版本                        |
+| `release`                           | 完整检查、构建、Chromium 验证和本地打包          |
+| `clean`、`clean --all`              | 清除受管构建和当前版本包，后者扩展至所有受管版本 |
 
-| 目标 | 根目录 `.env` 配置 | 运行结果 |
-| --- | --- | --- |
-| 服务器 | `APP_MODE=server` | 构建并持续运行 FastAPI，访问 http://localhost:5000 |
-| 离线文件 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=file` | 输出一个 HTML，手动保存工作区 |
-| 离线自动保存 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=indexeddb` | 输出一个 HTML，使用浏览器本地数据库 |
+浏览器测试和发布需要已安装的 Chrome/Chromium，可用 `CHROME_PATH` 指定可执行文件。CLI 示例为 `node apps/cli/index.ts to_json examples/test_ne_config.mml -o demo.json`。旧数据请先阅读[迁移指南](docs/MIGRATION.md)。
 
-在项目根目录执行 `.\run.ps1`（Windows）或 `bash run.sh`（Linux/macOS）。追加 `build` 仅构建，`start` 复用已有产物，`dev` 热更新，`test` 测试，`help` 查看帮助。离线版仅在开发调试时运行 Vite，正常构建后打印路径并退出。
-
-- [离线操作与备份](docs/STANDALONE.md) · [安装和部署](docs/DEPLOYMENT.md)
-- [运行架构](docs/ARCHITECTURE.md) · [接口与工作区格式](docs/API_CONTRACT.md) · [测试](docs/TESTING.md)
-- [模型驱动的业务分析](docs/model-driven-analysis.md)
-
-## 命令行转换
-
-后端命令行工具无需启动 Web 服务，可直接将 MML 文件转换为 Excel/CSV 表格、JSON、SQL 脚本或 SQLite 数据库。首次使用时安装后端及其依赖：
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-```
-
-Linux/macOS 将激活命令替换为 `source .venv/bin/activate`。以下命令均在 `backend` 目录中执行。
-
-转换为 Excel 表格：
-
-```powershell
-python -m app.cli.to_xls ..\data\config.mml
-```
-
-只生成 CSV，或同时生成 Excel 和 CSV：
-
-```powershell
-python -m app.cli.to_xls ..\data\config.mml --csv
-python -m app.cli.to_xls ..\data\config.mml --both -o ..\data\config-table
-```
-
-转换为 JSON：
-
-```powershell
-python -m app.cli.to_json ..\data\config.mml -o ..\data\config.json
-```
-
-同时生成 SQL 脚本和 SQLite 数据库：
-
-```powershell
-python -m app.cli.to_sql ..\data\config.mml -o ..\data\config.sql -d config.db
-```
-
-输入文件默认按 UTF-8 读取；GB18030/GBK 文件可添加 `--encoding gb18030` 或 `--encoding gbk`。省略 `-o` 时，输出默认与输入文件同目录、同名。更多参数见 Wiki 的[命令行转换](https://github.com/wzklhk/mml-manager/wiki/Command-Line-Conversion)，或运行 `python -m app.cli.to_sql --help`。
-
-## 文档
-
-更多历史资料见 [MML Manager Wiki](https://github.com/wzklhk/mml-manager/wiki)：
-
-- [快速开始](https://github.com/wzklhk/mml-manager/wiki/Getting-Started)
-- [命令行转换：MML 转表格、JSON、SQL/SQLite](https://github.com/wzklhk/mml-manager/wiki/Command-Line-Conversion)
-- [系统架构](https://github.com/wzklhk/mml-manager/wiki/Architecture)
-- [配置与部署](https://github.com/wzklhk/mml-manager/wiki/Configuration-and-Deployment)
-- [HTTP API](https://github.com/wzklhk/mml-manager/wiki/HTTP-API)
-- [MML 配置对比](https://github.com/wzklhk/mml-manager/wiki/MML-Comparison)
-- [项目路线图](https://github.com/wzklhk/mml-manager/wiki/Roadmap)
+[架构](docs/ARCHITECTURE.md) · [文件格式](docs/FILE_FORMAT.md) · [模型分析](docs/model-driven-analysis.md) · [CLI](docs/CLI.md) · [测试](docs/TESTING.md) · [静态部署](docs/DEPLOYMENT.md) · [版本发布](docs/RELEASE.md) · [变更记录](CHANGELOG.md)
