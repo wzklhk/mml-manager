@@ -1,0 +1,260 @@
+{
+  "meta": {
+    "source": "test_sample.mml",
+    "generated_at": "2026-12-18 20:12:30",
+    "total_configs": 25
+  },
+  "configs": {
+    "BOARD": [
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 1,
+          "SLOT": 1,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 2,
+          "SLOT": 2,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 3,
+          "SLOT": 3,
+          "SUBRACK_ID": 1,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 4,
+          "SLOT": 1,
+          "SUBRACK_ID": 2,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 5,
+          "SLOT": 2,
+          "SUBRACK_ID": 2,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      }
+    ],
+    "CELLPARAM": [
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 1,
+          "CELL_NAME": "Cell_01",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 2,
+          "CELL_NAME": "Cell_02",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 3,
+          "CELL_NAME": "Cell_03",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 4,
+          "CELL_NAME": "Cell_04",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 5,
+          "CELL_NAME": "Cell_05",
+          "TX_POWER": 40,
+          "RSRP_BIAS": 6
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 6,
+          "CELL_NAME": "Cell_06",
+          "TX_POWER": 40,
+          "REMARKS": "特殊值,含逗号"
+        }
+      }
+    ],
+    "DM ACTION": [
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "NAME": "Act_R_Un_Internet_7D_13GB_Lev2_Noti",
+          "TYPE": 1024,
+          "PARAMS": [
+            "SYS.NOTICE_UNIQUE_ID",
+            "SYS.PRIV_SHORT_NOTICE_ID",
+            "SYS.NOTICE_TYPE",
+            "SYS.SMSC_TYPE"
+          ]
+        }
+      }
+    ],
+    "LTE_CELL": [
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 1,
+          "NAME": "Cell_01",
+          "PCI": 100,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 2,
+          "NAME": "Cell_02",
+          "PCI": 101,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 3,
+          "NAME": "Cell_03",
+          "PCI": 102,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 4,
+          "NAME": "Cell_04",
+          "PCI": 103,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 5,
+          "NAME": "Cell_05",
+          "PCI": 104,
+          "FREQ": 2600,
+          "BAND": 7
+        }
+      }
+    ],
+    "NBRRELATION": [
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 1,
+          "SRC_CELL": 1,
+          "DST_CELL": 2,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 2,
+          "SRC_CELL": 2,
+          "DST_CELL": 1,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 3,
+          "SRC_CELL": 1,
+          "DST_CELL": 3,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 4,
+          "SRC_CELL": 3,
+          "DST_CELL": 1,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 5,
+          "SRC_CELL": 2,
+          "DST_CELL": 3,
+          "HOTHRESH": -92
+        }
+      }
+    ],
+    "SUBRACK": [
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 1,
+          "NAME": "Subrack_01",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_A"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "values": {
+          "ID": 2,
+          "NAME": "Subrack_02",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_B"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "values": {
+          "ID": 3,
+          "NAME": "Subrack_03",
+          "TYPE": "OSN8800",
+          "LOCATION": "Room_C"
+        }
+      }
+    ]
+  }
+}
