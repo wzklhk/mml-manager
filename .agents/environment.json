@@ -1,3 +1,1 @@
-{
-  "install": "set -euo pipefail; sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; npm ci --prefix frontend --include=dev --no-fund --no-audit; if [ ! -x backend/.venv/bin/python ]; then python3 -m venv backend/.venv; fi; backend/.venv/bin/python -m pip install --no-input --upgrade pip; backend/.venv/bin/python -m pip install --no-input -e \"./backend[dev]\"; python3 -c 'import hashlib, pathlib; pathlib.Path(\"backend/.venv/.mml-deps\").write_text(hashlib.sha256(pathlib.Path(\"backend/pyproject.toml\").read_bytes()).hexdigest())'; VENV_LINE=\"export PATH=\\\"$PWD/backend/.venv/bin:\\$PATH\\\"\"; grep -qxF \"$VENV_LINE\" ~/.bashrc 2>/dev/null || printf '%s\\n' \"$VENV_LINE\" >> ~/.bashrc"
-}
+{ "install": "node --version && npm ci --include=dev --no-fund --no-audit" }

@@ -1,0 +1,45 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "mml-manager",
+  "version": "0.1.5",
+  "engines": {
+    "node": ">=24.12 <25"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "playwright-core": "^1.66.0",
+    "prettier": "3.6.2",
+    "vite": "^6.3.2",
+    "typescript": "~5.9.3",
+    "vue-tsc": "^3.2.0",
+    "vitest": "^3.2.6",
+    "@types/node": "^24",
+    "@types/papaparse": "^5",
+    "@types/wicg-file-system-access": "^2023.10.7",
+    "eslint": "^9",
+    "eslint-plugin-vue": "^10",
+    "typescript-eslint": "^8",
+    "vue-eslint-parser": "^10",
+    "yaml": "^2"
+  },
+  "scripts": {
+    "dev": "node scripts/run.mjs dev",
+    "preview": "node scripts/run.mjs preview",
+    "build": "node scripts/run.mjs build",
+    "test": "node scripts/run.mjs test",
+    "lint": "node scripts/run.mjs lint",
+    "typecheck": "node scripts/run.mjs typecheck",
+    "format": "node scripts/run.mjs format",
+    "format:check": "node scripts/run.mjs format:check",
+    "clean": "node scripts/run.mjs clean",
+    "release": "node scripts/run.mjs release",
+    "version:check": "node scripts/run.mjs version check",
+    "test:browser": "node tests/browser.mjs",
+    "cli": "node apps/cli/index.ts"
+  }
+}

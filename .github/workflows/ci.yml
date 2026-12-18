@@ -1,0 +1,44 @@
+name: Verify
+on:
+  push:
+    branches-ignore: [main, gh-pages]
+  pull_request:
+  workflow_call:
+    outputs:
+      action:
+        value: ${{ jobs.verify.outputs.action }}
+      commit:
+        value: ${{ jobs.verify.outputs.commit }}
+      tag:
+        value: ${{ jobs.verify.outputs.tag }}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.policy.outputs.action }}
+      commit: ${{ steps.policy.outputs.commit }}
+      tag: ${{ steps.policy.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: bash run.sh version check
+      - run: node scripts/policy.ts >> "$GITHUB_OUTPUT"
+        id: policy
+      - run: bash run.sh release
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: steps.policy.outputs.action != 'none'
+        with:
+          name: verified-${{ steps.policy.outputs.commit }}
+          path: release/${{ steps.policy.outputs.tag }}/
+          if-no-files-found: error

@@ -1,44 +1,43 @@
-name: 发布离线版到 GitHub Pages
-
+name: Main CI and stable Pages
 on:
   push:
     branches: [main]
-
 permissions:
   contents: read
-
 concurrency:
-  group: standalone-pages
-  cancel-in-progress: false
-
+  group: main-pages
+  cancel-in-progress: true
 jobs:
-  build:
-    name: 构建并校验离线版
+  ci:
+    uses: ./.github/workflows/ci.yml
+  prepare:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.outputs.action == 'pages' && needs.ci.outputs.commit == github.sha
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file
+          name: verified-${{ github.sha }}
+          path: verified
+      - run: |
+          cd verified
+          sha256sum -c SHA256SUMS.txt
+          unzip -q *-onedir.zip -d ../site
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist/standalone
-
+          path: site
   deploy:
-    name: 发布到 GitHub Pages
-    needs: build
+    needs: [ci, prepare]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.outputs.action == 'pages'
     runs-on: ubuntu-latest
+    environment: github-pages
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Require current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@v4
