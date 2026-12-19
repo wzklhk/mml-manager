@@ -193,7 +193,14 @@ test("runner defaults to help and installs missing dependencies once before buil
       env: { ...process.env, npm_config_offline: "true", npm_config_omit: "dev" },
     });
   const help = run("help");
-  expect(help).toContain("build");
+  const runner = process.platform === "win32" ? ".\\run.ps1" : "bash run.sh";
+  const lines = help.split(/\r?\n/).map((line) => line.trim());
+  for (const cmd of ["help", "-h", "--help", "build", "build --onedir", "build --onefile", "build --all"]) {
+    expect(lines.filter((line) => line.startsWith(runner + " " + cmd + "  ")).length).toBe(1);
+  }
+  for (const cmd of ["next", "beta", "stable"]) {
+    expect(lines.filter((line) => line.startsWith(runner + " version " + cmd + "  ")).length).toBe(1);
+  }
   expect(run()).toBe(help);
   expect(run("-h")).toBe(help);
   expect(run("--help")).toBe(help);

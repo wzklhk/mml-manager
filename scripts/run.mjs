@@ -4,29 +4,43 @@ import { spawnSync } from "node:child_process";
 import { versionCommand } from "./version.ts";
 import { clean } from "./outputs.mjs";
 process.chdir(join(import.meta.dirname, ".."));
-const help = `Usage: .\\run.ps1 [command]  |  bash run.sh [command]
+const runner = process.platform === "win32" ? ".\\run.ps1" : "bash run.sh";
+const help = `Help
+  ${runner}                    Show help by default
+  ${runner} help               Show all commands
+  ${runner} -h                 Show help (short option)
+  ${runner} --help             Show help (long option)
 
-  help, -h, --help                 Show this help (default)
-  build [--onedir|--onefile|--all] Build static HTML (default: --onedir)
-  dev                              Start the Vite development server
-  preview                          Serve an existing OneDir build
+Build and development
+  ${runner} build              Build OneDir by default
+  ${runner} build --onedir     Build HTML with a separate assets folder
+  ${runner} build --onefile    Build a single HTML file
+  ${runner} build --all        Build both HTML formats
+  ${runner} dev                Start the Vite development server
+  ${runner} preview            Serve an existing OneDir build
 
-  test                             Run tests
-  lint                             Check code with ESLint
-  typecheck                        Check TypeScript and Vue types
-  format:check                     Check formatting
-  format                           Rewrite files with Prettier
+Code quality
+  ${runner} test               Run tests
+  ${runner} lint               Check code with ESLint
+  ${runner} typecheck          Check TypeScript and Vue types
+  ${runner} format:check       Check formatting without writing files
+  ${runner} format             Rewrite files with Prettier
 
-  version                          Show version and channel
-  version check                    Check version consistency
-  version next|beta|stable         Advance the version
-  version set X.Y.Z                Set a specific version
-  version sync                     Sync version metadata
-  release                          Run checks, build both formats and package
-  clean                            Remove builds and current release outputs
-  clean --dist                     Remove builds only
-  clean --release                  Remove current release outputs only
-  clean --all                      Remove builds and all tracked release outputs`;
+Version and release
+  ${runner} version            Show version and channel
+  ${runner} version check      Check version consistency
+  ${runner} version next       Increment the patch version
+  ${runner} version beta       Advance to the next test version
+  ${runner} version stable     Advance to the next stable version
+  ${runner} version set X.Y.Z  Set a specific version
+  ${runner} version sync       Sync version metadata
+  ${runner} release            Run checks, build and package both formats
+
+Cleanup
+  ${runner} clean              Remove builds and current release outputs
+  ${runner} clean --dist       Remove builds only
+  ${runner} clean --release    Remove current release outputs only
+  ${runner} clean --all        Remove builds and all tracked release outputs`;
 function ensureDependencies() {
   const { packages } = JSON.parse(readFileSync("package-lock.json", "utf8"));
   // Check direct dependencies of the root and workspaces, including hoisted packages.
