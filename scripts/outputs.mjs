@@ -35,8 +35,9 @@ function inventory(dir) {
 }
 function record(root, kind) {
   if (root === "release") {
-    if (kind[0] !== "v") throw Error("Bad tag");
-    parseVersion(kind.slice(1));
+    const tag = kind.replace(/^cli-/, "");
+    if (tag[0] !== "v") throw Error("Bad tag");
+    parseVersion(tag.slice(1));
   } else if (root !== "dist" || !["onedir", "onefile"].includes(kind)) throw Error("Invalid output");
   const base = safeDir(".mml-build");
   const path = join(base, kind + ".json");
@@ -65,12 +66,16 @@ export function removeOutput(root, kind) {
   }
   if (assertType(manifest)) unlinkSync(manifest);
 }
-export function clean(all = false) {
-  for (const kind of ["onedir", "onefile"]) removeOutput("dist", kind);
+export function clean(all = false, scope) {
+  if (scope !== "--release") for (const kind of ["onedir", "onefile"]) removeOutput("dist", kind);
+  if (scope === "--dist") return;
   const records = safeDir(".mml-build");
   if (all) {
     if (assertType(records, true))
       for (const name of readdirSync(records))
-        if (/^v\d+\.\d+\.\d+\.json$/.test(name)) removeOutput("release", name.slice(0, -5));
-  } else removeOutput("release", product().tag);
+        if (/^(?:cli-)?v\d+\.\d+\.\d+\.json$/.test(name)) removeOutput("release", name.slice(0, -5));
+  } else {
+    removeOutput("release", product().tag);
+    removeOutput("release", "cli-" + product().tag);
+  }
 }

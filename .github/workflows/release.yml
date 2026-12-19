@@ -7,23 +7,61 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
-  publish:
+  cli:
     needs: ci
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_name == needs.ci.outputs.tag && (needs.ci.outputs.action == 'stable' || needs.ci.outputs.action == 'prerelease')
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: windows-x64 }
+          - { runner: ubuntu-latest, target: linux-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: macos-15-intel, target: macos-x64 }
+          - { runner: macos-15, target: macos-arm64 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Include the exact Node distribution license
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location --retry 3 "https://raw.githubusercontent.com/nodejs/node/$(node -v)/LICENSE" -o node-LICENSE.txt
+      - run: npm run package:cli -- ${{ matrix.target }}
+        env:
+          NODE_LICENSE_FILE: node-LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: release/cli-${{ needs.ci.outputs.tag }}/
+          if-no-files-found: error
+  publish:
+    needs: [ci, cli]
+    if: github.ref_name == needs.ci.outputs.tag && (needs.ci.outputs.action == 'stable' || needs.ci.outputs.action == 'prerelease')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with:
-          name: verified-${{ needs.ci.outputs.commit }}
-          path: verified
       - env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.ci.outputs.action }}
           COMMIT: ${{ needs.ci.outputs.commit }}
         run: |
-          cd verified
+          set -euo pipefail
+          mkdir publish
+          for dir in "verified-$COMMIT" cli-*; do
+            (cd "$dir" && sha256sum -c SHA256SUMS.txt)
+            cat "$dir/SHA256SUMS.txt" >> publish/SHA256SUMS.txt
+            find "$dir" -type f ! -name SHA256SUMS.txt -exec cp {} publish/ \;
+          done
+          cd publish
+          test "$(wc -l < SHA256SUMS.txt)" -eq 9
           sha256sum -c SHA256SUMS.txt
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$COMMIT"
           flags=()

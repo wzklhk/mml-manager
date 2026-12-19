@@ -1,3 +1,4 @@
+import { assemble } from "../scripts/pages.mjs";
 import { test, expect } from "vitest";
 import { existsSync, mkdtempSync, writeFileSync, readFileSync, symlinkSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,10 +73,10 @@ const main = "refs/heads/main",
   even = "2.0.12";
 test.each([
   ["push", main, even, true, true, "pages"],
-  ["push", main, odd, true, true, "none"],
+  ["push", main, odd, true, true, "pages"],
   ["push", "refs/heads/feature", even, true, false, "none"],
   ["push", "refs/heads/gh-pages", even, true, false, "none"],
-  ["push", "refs/tags/v" + odd, odd, true, false, "prerelease"],
+  ["push", "refs/tags/v" + odd, odd, true, true, "prerelease"],
   ["push", "refs/tags/v" + even, even, true, true, "stable"],
   ["push", "refs/tags/v" + even, even, true, false, "none"],
   ["push", "refs/tags/v" + even, odd, true, true, "none"],
@@ -90,19 +91,66 @@ test.each([
   expect(decide(event, ref, version, passed, onMain)).toBe(action);
 });
 test("workflows share CI and only publishing jobs have write permissions", () => {
-  const [ci, pages, release] = ["ci", "pages", "release"].map((name) =>
+  const [ci, pages, release] = ["ci", "deploy", "release"].map((name) =>
     parse(readFileSync(".github/workflows/" + name + ".yml", "utf8")),
   );
-  expect(ci.on.push["branches-ignore"]).toEqual(["main", "gh-pages"]);
-  expect(ci.on).toHaveProperty("pull_request");
+  expect(ci.on.pull_request.branches).toEqual(["main", "dev"]);
+  expect(ci.on).toHaveProperty("workflow_dispatch");
   expect(ci.jobs.verify.steps.some((s) => s.run === "bash run.sh release")).toBe(true);
-  for (const workflow of [ci, pages, release]) {
-    expect(workflow.on).not.toHaveProperty("workflow_dispatch");
-    expect(workflow.permissions).toEqual({ contents: "read" });
-  }
-  expect(pages.on.push.branches).toEqual(["main"]);
+  for (const workflow of [ci, pages, release]) expect(workflow.permissions).toEqual({ contents: "read" });
+  expect(pages.on.push.branches).toEqual(["main", "dev"]);
+  expect(pages.jobs.deploy.concurrency).toEqual({ group: "pages-snapshot", queue: "max" });
   expect(release.on.push.tags).toEqual(["v[0-9]+.[0-9]+.[0-9]+"]);
   for (const wf of [pages, release]) expect(wf.jobs.ci.uses).toBe("./.github/workflows/ci.yml");
-  expect(pages.jobs.deploy.needs).toContain("ci");
-  expect(release.jobs.publish.needs).toBe("ci");
+  expect(pages.jobs.deploy.needs).toBe("ci");
+  expect(release.jobs.publish.needs).toEqual(["ci", "cli"]);
+  expect(release.jobs.cli.strategy.matrix.include).toHaveLength(5);
+  expect(decide("push", "refs/tags/v" + odd, odd, true, false)).toBe("none");
+  expect(decide("push", "refs/heads/dev", even, true, false)).toBe("pages");
+});
+test("beta/stable use numeric maximum including historical tags, sync only repairs lock", () => {
+  const root = temp();
+  const git = (...args) => execFileSync("git", args, { cwd: root });
+  git("init", "-b", "main");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ name: "app", version: "1.2.5" }));
+  writeFileSync(
+    join(root, "package-lock.json"),
+    JSON.stringify({ name: "app", version: "1.2.1", packages: { "": { version: "1.2.1" } } }),
+  );
+  git("add", ".");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", "test: fixture");
+  for (const t of ["1.2.8", "v1.2.10", "legacy-python-v99.1.1"]) git("tag", t);
+  const run = (...args) => versionCommand(args, root).version;
+  expect(() => run("check")).toThrow();
+  expect(run("sync")).toBe("1.2.5");
+  expect(() => run("set", "1.2.10")).toThrow();
+  expect(run("beta")).toBe("1.2.11");
+  expect(run("beta")).toBe("1.2.13");
+  expect(run("stable")).toBe("1.2.14");
+  expect(run("stable")).toBe("1.2.16");
+  git("tag", "v1.3.0");
+  expect(() => run("beta")).toThrow();
+});
+test("Pages preserves only the confirmed opposite environment", () => {
+  const root = temp();
+  const make = (id) => {
+    const dir = join(root, id);
+    mkdirSync(join(dir, "assets"), { recursive: true });
+    writeFileSync(join(dir, "index.html"), "<html lang='zh'>" + id);
+    writeFileSync(join(dir, "assets", id + ".js"), id);
+    return dir;
+  };
+  const first = join(root, "first"),
+    second = join(root, "second"),
+    third = join(root, "third");
+  assemble(make("live"), make("beta"), first, "dev");
+  assemble(first, make("stable"), second, "main");
+  assemble(second, make("new"), third, "dev");
+  const html = (dir) => readFileSync(join(dir, "index.html"), "utf8");
+  expect(html(first)).toBe("<html lang='zh'>live");
+  expect(html(join(second, "dev"))).toContain('data-environment="development"');
+  expect(html(third)).toBe(html(second));
+  expect(existsSync(join(third, "dev/assets/beta.js"))).toBe(false);
+  expect(existsSync(join(third, "assets/stable.js"))).toBe(true);
+  expect(() => assemble(second, first, third, "feature/x")).toThrow();
 });

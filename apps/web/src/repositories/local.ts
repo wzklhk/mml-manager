@@ -1,3 +1,4 @@
+import { storageKey } from "../environment";
 import Worker from "../local/engine.worker.ts?worker&inline";
 import { reactive } from "vue";
 import { operations, writes } from "@mml/core/interfaces";
@@ -153,7 +154,7 @@ export const workspace = {
   },
   async recover() {
     try {
-      await call("initialize", location.href.split(/[?#]/)[0]);
+      await call("initialize", storageKey(location.href.split(/[?#]/)[0]));
       handle = undefined;
       state.name = "";
       state.generation++;

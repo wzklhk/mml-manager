@@ -254,6 +254,29 @@ export async function verifyBrowser(zip, html, performanceTest = false) {
           await menu("Restore or enable local backup");
           await el(".configuration-name-link").first().waitFor();
           assert.equal(await el(".configuration-name-link").count(), 4);
+          // Use the same URL to catch accidental reliance on the pathname alone.
+          const production = files.get(name);
+          await page.evaluate(() => {
+            localStorage.setItem("theme", "dark");
+            localStorage.setItem("mml-manager:development:theme", "light");
+          });
+          files.set(
+            name,
+            Buffer.from(Buffer.from(production).toString().replace("<html ", '<html data-environment="development" ')),
+          );
+          await page.reload();
+          await el(".workspace-brand").filter({ hasText: "[DEV]" }).waitFor();
+          assert.equal(await el("html").getAttribute("data-theme"), "light");
+          await menu("Restore or enable local backup");
+          await el(".project-menu").filter({ hasText: "Unsaved" }).waitFor();
+          assert.equal(await el(".configuration-name-link").count(), 0);
+          files.set(name, production);
+          await page.reload();
+          await menu("Restore or enable local backup");
+          await el(".configuration-name-link").first().waitFor();
+          assert.equal(await el(".configuration-name-link").count(), 4);
+          assert.equal(await el("html").getAttribute("data-theme"), "dark");
+          assert.equal(await el(".workspace-brand").filter({ hasText: "[DEV]" }).count(), 0);
           await menu("Clear local data");
           await el(".el-message-box .el-button--primary").click();
           await el(".configuration-name-link").first().waitFor({ state: "detached" });

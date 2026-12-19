@@ -1,0 +1,93 @@
+name: Branch CI and Pages
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+    inputs:
+      reuse:
+        description: Redeploy the last successful complete snapshot without rebuilding
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  ci:
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && !inputs.reuse
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: ci
+    if: >-
+      !cancelled() && ((needs.ci.result == 'success' && needs.ci.outputs.commit == github.sha) ||
+      (github.event_name == 'workflow_dispatch' && inputs.reuse && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    environment: github-pages
+    concurrency:
+      group: pages-snapshot
+      queue: max
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: cache
+      - uses: actions/download-artifact@v4
+        if: "!inputs.reuse"
+        with:
+          name: verified-${{ github.sha }}
+          path: verified
+      - name: Prepare verified snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ inputs.reuse }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          if test -e cache/PENDING; then
+            cat cache/PENDING
+            echo "Resolve previous interrupted deployment first"
+            exit 1
+          fi
+          if [[ "$REUSE" == true ]]; then
+            cp -R cache/site site
+            exit 0
+          fi
+          (cd verified && sha256sum -c SHA256SUMS.txt)
+          unzip -q verified/*-web-static.zip -d incoming
+          if [[ ! -d cache/site && "$GITHUB_REF_NAME" == dev ]]; then
+            url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+            mkdir cache/site
+            curl -fsSL "$url" -o cache/site/index.html
+            echo "edc1e4b348186b51162120bf87fbbd96f2b6b6d390329a75948877ac49754363  cache/site/index.html" | sha256sum -c -
+            mv cache/site bootstrap
+          fi
+          node scripts/pages.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Journal candidate before deployment
+        if: "!inputs.reuse"
+        run: |
+          cd cache
+          git config user.name github-actions
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT $GITHUB_REF_NAME $GITHUB_SHA" > PENDING
+          mv ../site candidate
+          git add PENDING candidate
+          git commit -m "ci(pages): stage $GITHUB_SHA"
+          git push origin HEAD:gh-pages
+      - uses: actions/deploy-pages@v4
+      - name: Record successful deployment
+        if: "!inputs.reuse"
+        run: |
+          cd cache
+          if git ls-files --error-unmatch site >/dev/null 2>&1; then git rm -r site; fi
+          git mv candidate site
+          git rm PENDING
+          git commit -m "ci(pages): confirm $GITHUB_SHA"
+          git push origin HEAD:gh-pages

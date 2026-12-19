@@ -18,11 +18,13 @@ export async function release() {
   const root = safeDir("release");
   mkdirSync(root, { recursive: true });
   const stage = mkdtempSync(join(root, ".stage-"));
-  const base = name + "-" + tag;
-  const files = [base + "-onedir.zip", base + "-onefile.html", "build-info.json"];
+  const base = name + "-" + version;
+  const files = [base + "-web-offline.zip", base + "-onefile.html", "build-info.json", base + "-web-static.zip"];
   const [zip, html, meta] = files.map((f) => join(stage, f));
   try {
-    writeFileSync(zip, webZip());
+    const archive = webZip();
+    writeFileSync(zip, archive);
+    writeFileSync(join(stage, files[3]), archive);
     writeFileSync(html, readFileSync("dist/onefile/mml-manager.html"));
     writeFileSync(meta, JSON.stringify(info, null, 2) + "\n");
     const hashes = files.map((f) => sha(join(stage, f)));

@@ -16,7 +16,7 @@ node apps/cli/index.ts --version
 bash run.sh release
 ```
 
-找不到浏览器时指定 CHROME_PATH 为 Chrome/Chromium 可执行文件路径。release 自带完整检查及非性能浏览器回归。检查最终 checksum 和 dirty，见[发布说明](RELEASE.md)。
+找不到浏览器时指定 CHROME_PATH 为 Chrome/Chromium 可执行文件路径。release 自带完整检查及非性能浏览器回归。检查最终 checksum 和 dirty，见[发布说明](release.md)。
 
 ## 自动回归
 
