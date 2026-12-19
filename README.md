@@ -14,7 +14,9 @@
 
 ## 开发
 
-使用 Git、Node.js 24 LTS（24.12 或更高的 24.x）及 npm。仓库根目录执行 `npm ci`。Linux/macOS 用 `bash run.sh`，Windows PowerShell 用 `.\run.ps1`，两者后接相同参数。
+使用 Git、Node.js 24 LTS（24.12 或更高的 24.x）及 npm。Linux/macOS 用 `bash run.sh`，Windows PowerShell 用 `.\run.ps1`，两者后接相同参数。
+
+在仓库根目录直接执行 `.\run.ps1` 或 `bash run.sh` 默认启动开发服务器，追加 `build` 可直接构建，追加 `help` 查看用法。首次运行或缺少直接依赖时，脚本会自动执行 `npm ci --include=dev`，按锁文件重建 `node_modules`。本地没有缓存时需联网。依赖齐全时跳过安装，`help`、`version` 和 `clean` 始终无需安装依赖。
 
 | 子命令                              | 用途                                             |
 | ----------------------------------- | ------------------------------------------------ |

@@ -1,6 +1,6 @@
 import { assemble } from "../scripts/pages.mjs";
 import { test, expect } from "vitest";
-import { existsSync, mkdtempSync, writeFileSync, readFileSync, symlinkSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync, readFileSync, symlinkSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -154,3 +154,48 @@ test("Pages preserves only the confirmed opposite environment", () => {
   expect(existsSync(join(third, "assets/stable.js"))).toBe(true);
   expect(() => assemble(second, first, third, "feature/x")).toThrow();
 });
+
+test("runner installs missing dev dependencies once before build and defaults to dev", ({ onTestFinished }) => {
+  const root = temp();
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "scripts"));
+  for (const file of ["run.mjs", "version.ts", "outputs.mjs"])
+    writeFileSync(join(root, "scripts", file), readFileSync(join("scripts", file)));
+  const pkg = { type: "module", name: "fixture", version: "1.0.0", devDependencies: { vite: "file:stub" } };
+  writeFileSync(join(root, "package.json"), JSON.stringify(pkg));
+  writeFileSync(
+    join(root, "package-lock.json"),
+    JSON.stringify({
+      name: pkg.name,
+      version: pkg.version,
+      lockfileVersion: 3,
+      packages: {
+        "": pkg,
+        stub: { name: "vite", version: "1.0.0", dev: true },
+        "node_modules/vite": { resolved: "stub", link: true },
+      },
+    }),
+  );
+  mkdirSync(join(root, "stub"));
+  writeFileSync(
+    join(root, "stub/package.json"),
+    JSON.stringify({ name: "vite", version: "1.0.0", type: "module", exports: "./index.js" }),
+  );
+  writeFileSync(
+    join(root, "stub/index.js"),
+    'export const createServer = () => ({ listen: () => ({ printUrls: () => console.log("started") }) });',
+  );
+  writeFileSync(join(root, "scripts/build.mjs"), 'import "vite"; export const compile = () => console.log("built");');
+  const run = (...args) =>
+    execFileSync(process.execPath, ["scripts/run.mjs", ...args], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, npm_config_offline: "true", npm_config_omit: "dev" },
+    });
+  run("help");
+  run("version", "check");
+  expect(existsSync(join(root, "node_modules"))).toBe(false);
+  expect(run("build")).toContain("built");
+  expect(run("build").trim()).toBe("built");
+  expect(run().trim()).toBe("started");
+}, 15000);
