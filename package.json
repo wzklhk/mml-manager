@@ -25,7 +25,8 @@
     "eslint-plugin-vue": "^10",
     "typescript-eslint": "^8",
     "vue-eslint-parser": "^10",
-    "yaml": "^2"
+    "yaml": "^2",
+    "esbuild": "^0.25.12"
   },
   "scripts": {
     "dev": "node scripts/run.mjs dev",
@@ -40,6 +41,17 @@
     "release": "node scripts/run.mjs release",
     "version:check": "node scripts/run.mjs version check",
     "test:browser": "node tests/browser.mjs",
-    "cli": "node apps/cli/index.ts"
+    "cli": "node apps/cli/index.ts",
+    "version:show": "node scripts/run.mjs version",
+    "version:beta": "node scripts/run.mjs version beta",
+    "version:stable": "node scripts/run.mjs version stable",
+    "version:sync": "node scripts/run.mjs version sync",
+    "build:offline": "node scripts/run.mjs build --all",
+    "build:static": "node scripts/run.mjs build --onedir",
+    "clean:dist": "node scripts/run.mjs clean --dist",
+    "clean:release": "node scripts/run.mjs clean --release",
+    "package": "node scripts/run.mjs release",
+    "package:all": "npm run package && npm run package:cli",
+    "package:cli": "node scripts/cli-package.mjs"
   }
 }

@@ -67,7 +67,8 @@
 
 <script setup lang="ts">
 import WorkspaceMenu from "./WorkspaceMenu.vue";
-const build = __VERSION__ + " · " + __CHANNEL__;
+import { development } from "../../environment";
+const build = "v" + __VERSION__ + (development ? " [DEV]" : "");
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, inject } from "vue";

@@ -1,6 +1,6 @@
 # MML Manager
 
-本地 MML 配置管理、转换、比较与模型分析工具。测试版的渠道和版本显示在应用内。处理配置只需支持 Web Worker 的现代浏览器，无需安装运行时或启动服务。
+本地 MML 配置管理、转换、比较与模型分析工具。页眉显示版本，测试环境另有 [DEV] 标记。处理配置只需支持 Web Worker 的现代浏览器，无需安装运行时或启动服务。
 
 ## 打开与保存
 
@@ -30,4 +30,13 @@
 
 浏览器测试和发布需要已安装的 Chrome/Chromium，可用 `CHROME_PATH` 指定可执行文件。CLI 示例为 `node apps/cli/index.ts to_json examples/test_ne_config.mml -o demo.json`。旧数据请先阅读[迁移指南](docs/MIGRATION.md)。
 
-[架构](docs/ARCHITECTURE.md) · [文件格式](docs/FILE_FORMAT.md) · [模型分析](docs/model-driven-analysis.md) · [CLI](docs/CLI.md) · [测试](docs/TESTING.md) · [静态部署](docs/DEPLOYMENT.md) · [版本发布](docs/RELEASE.md) · [变更记录](CHANGELOG.md)
+[架构](docs/ARCHITECTURE.md) · [文件格式](docs/FILE_FORMAT.md) · [模型分析](docs/model-driven-analysis.md) · [CLI](docs/CLI.md) · [测试](docs/TESTING.md) · [静态部署](docs/deployment.md) · [版本发布](docs/release.md) · [变更记录](CHANGELOG.md)
+
+## 工程入口
+
+先读[贡献指南](CONTRIBUTING.md)。日常从 dev 分支开发，main 用于生产。参见[分支](docs/branch-strategy.md)、[版本](docs/version-management.md)、[自动化及仓库设置](docs/ci-cd.md)和[紧急修复](docs/hotfix.md)。
+
+- `npm run dev` 启动开发环境，`npm run preview` 预览 OneDir。生产静态版无需服务端。
+- `npm run build` 与 `build:static` 构建 OneDir，`build:offline` 同时生成 OneFile。
+- `npm run package` 与 `release` 在本地验证并打包 Web，`package:cli` 打包当前主机 CLI，`package:all` 依次执行两者。五平台构建见发布文档。
+- `npm run clean:dist` 清理受管 Web 构建，`clean:release` 清理当前版本 Web 和 CLI 包，`clean` 合并两项。保留 .mml-build 清单，勿在产物目录保存个人文件。

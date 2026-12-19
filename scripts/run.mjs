@@ -5,7 +5,7 @@ import { versionCommand } from "./version.ts";
 import { clean } from "./outputs.mjs";
 process.chdir(join(import.meta.dirname, ".."));
 const help =
-  "run.ps1 / bash run.sh dev | preview | build [--onedir|--onefile|--all] | test | lint | typecheck | format | format:check | version [check|next|set X.Y.Z] | clean [--all] | release | help";
+  "run.ps1 / bash run.sh dev | preview | build [--onedir|--onefile|--all] | test | lint | typecheck | format | format:check | version [check|beta|stable|sync|next|set X.Y.Z] | clean [--all|--dist|--release] | release | help";
 function run(tool, ...args) {
   const file = join("node_modules", tool);
   if (!existsSync(file)) throw Error("Missing " + tool + ". Run npm ci first.");
@@ -52,8 +52,8 @@ async function execute(cmd, ...args) {
       run("typescript/bin/tsc", "-p", "tsconfig.node.json");
       return run("vue-tsc/bin/vue-tsc.js", "--noEmit");
     case "clean":
-      if (args.length && args[0] !== "--all") throw Error(help);
-      return clean(args.length > 0);
+      if (args.length && !["--all", "--dist", "--release"].includes(args[0])) throw Error(help);
+      return clean(args[0] === "--all", args[0]);
     case "release":
       versionCommand(["check"]);
       for (const check of ["format:check", "lint", "typecheck", "test"]) await execute(check);

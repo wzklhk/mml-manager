@@ -1,8 +1,8 @@
 name: Verify
 on:
-  push:
-    branches-ignore: [main, gh-pages]
   pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
   workflow_call:
     outputs:
       action:
@@ -29,6 +29,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Validate PR direction
+        if: github.event_name == 'pull_request'
+        env:
+          SOURCE: ${{ github.head_ref }}
+          TARGET: ${{ github.base_ref }}
+          OWNER: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$TARGET" == main ]]; then
+            [[ "$OWNER" == "$GITHUB_REPOSITORY" && "$SOURCE" =~ ^(dev|hotfix/.+)$ ]]
+          else
+            [[ "$SOURCE" =~ ^(feature|bugfix|refactor|chore|docs|hotfix)/.+$ ]]
+          fi
       - run: npm ci
       - run: bash run.sh version check
       - run: node scripts/policy.ts >> "$GITHUB_OUTPUT"
@@ -36,8 +48,10 @@ jobs:
       - run: bash run.sh release
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - run: npm run package:cli
+        if: steps.policy.outputs.action != 'stable' && steps.policy.outputs.action != 'prerelease'
       - uses: actions/upload-artifact@v4
-        if: steps.policy.outputs.action != 'none'
+        if: steps.policy.outputs.action != 'none' || github.event_name == 'workflow_dispatch'
         with:
           name: verified-${{ steps.policy.outputs.commit }}
           path: release/${{ steps.policy.outputs.tag }}/
