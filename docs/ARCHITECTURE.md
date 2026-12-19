@@ -1,41 +1,17 @@
-# MML Manager 运行架构
+# 文件工作区架构
 
-项目采用模块化单体。两种模式共享工作台、Hash 路由、五个业务页面、组件、主题和中英文资源。部署边界由构建决定。
+## 数据流
 
-```text
-Vue → services/index.js → repositories/interfaces.js + factory.js
-                         ├─ api.js   → Axios → FastAPI → 进程内缓存 / SQLite
-                         └─ local.js → 内联 Worker → session.js → 内存 / IndexedDB
-                                               └→ domain + 文件编解码
-```
+- `apps/web/src` 复用原 Standalone 页面、Element Plus 主题、国际化和 Hash 路由。组件通过 services、repositories/local 和内联 Worker 通信。浏览器选择文件，Worker 保存工作区并串行执行消息。页面获取列表、分页结果、比较结果或 Blob，不随每次操作传回完整工程。
+- `packages/core` 是一个内部 TS 包。types、interfaces 与 model.json 定义数据结构、操作和模型契约。domain 下 mml、configuration、compare、model、normalize、analysis 分别实现解析、配置、比较、模型、IR 和规则。tabular、files、models 负责跨平台编解码，使用标准 Blob、二进制和文本接口，不访问窗口、文件路径或具体存储。
+- session 管理内存状态和可注入的恢复接口。写操作建立候选状态，仅复制需要变化的表、行或模型。文件逐个解析，MML 以生成器产生指令。按 2000 行分块计量工程大小，复用未变化表的计量结果。验证及可选存储事务均成功才替换当前状态。读取配置时不改变活动集。
+- `apps/cli` 使用相同的 TS 解析、模型和表格代码。只有显式迁移或生成数据库时才动态引入 Node SQLite 模块。Web 不打包 CLI。
+- scripts 负责版本、Vite 构建、打包、清理和事件判定。两种构建只在资源组织方式上有区别。
 
-## 如何选择实现
+## 保存和恢复
 
-`run.ps1` 和 `run.sh` 共同调用 `scripts/run.mjs`。启动器和 Vite 通过 `frontend/mode.mjs` 读取根目录配置。构建时 `#mml-adapter` 只解析到一个仓储。`envPrefix: []` 禁止按前缀批量暴露变量，白名单只定义模式、存储策略和服务器公开 API 基址。离线构建忽略 API 基址。能力声明在 `src/config/capabilities.js`，工作区入口及外链由布局控制。
+文件写回需用户选择并授权。保存操作记录修订号，写入期间若发生编辑，新修订仍显示未保存。取消、拒绝、写入失败和单独导出均不清除脏状态。打开或新建先确认覆盖，工程在校验成功后才替换。启用本地恢复时 IndexedDB 按页面路径保存快照并检查修订号，其他标签页抢先写入会中止本次更新。可切回文件模式。
 
-服务器构建保留懒加载、带哈希的资源和 FastAPI 的 `/static/` 挂载。离线构建使用 `frontend/single-file.js` 合并动态导入，内联 IIFE、CSS 和 Worker，检查 Rollup 文件列表、模块依赖、外部资源引用及写出的 HTML。页面的连接策略为 `connect-src 'none'`，Worker 从内嵌代码创建。手动选择的文件和运行数据不会被写回 HTML。
+## 规模边界
 
-## 数据访问盘点
-
-| 原调用位置 | 现在的入口 |
-| --- | --- |
-| `MmlQueryView` | configurationService 管理配置集、表结构、行、筛选、分页及选中行、单表、整集导出 |
-| `ConfigurationManagementView` | configurationService 执行配置集操作、多文件导入、按 ID 导出 |
-| `VueHeader` | 自定义上传方法调用 importFile，保留上传进度和消息 |
-| `ConfigCompareView` | configurationService 列出配置，comparisonService 比较 |
-| `ModelManagementView` | modelService 提供模板、模型导入、详情、验证、激活与删除 |
-| `BusinessAnalysisView` | modelService、configurationService 和 analysisService 提供模型、配置来源和结果 |
-
-所有业务方法返回 Promise。仓储工厂检查操作名，HTTP 层独占 FormData、响应头和错误体解析。下载统一经 `services/download.js` 使用短期 Blob URL。共享契约见 [API_CONTRACT](API_CONTRACT.md)。
-
-## 写入与隔离
-
-FastAPI lifespan 初始化配置表并按版本迁移，持久层和有界 LRU 缓存沿用 Python 实现。多选文件在一个 SQLite 连接中写入，全部完成才提交并清缓存。批量删除遇到不存在的 ID 时回滚。CLI 继续直接使用 Python 转换器。
-
-浏览器适配器把操作交给一个专用 Worker。Worker 按消息到达顺序串行执行，查询直接读当前版本，写操作在副本上执行。IndexedDB 在同一读写事务中比较版本并更新记录，收到 `complete` 才发布结果。其他标签页已写入时拒绝覆盖，用户可导出当前版本再刷新。工作区切换会重建 KeepAlive 缓存，避免旧数据留在页面。
-
-## 业务域与一致性
-
-`frontend/src/local/domain` 包含 MML 扫描、类型推断、查询、差异计算、模型校验、标准化与规则求值。`tabular.js` 处理 CSV、ZIP、XLSX，`models.js` 负责工作簿映射及模型生命周期。模型流程沿用 [模型驱动分析](model-driven-analysis.md)。标准化后按属性建立关系，业务规则只读 IR。工作区保存关系定义与原始配置，分析时重新构建实体和关系。
-
-Python 为行为基准，`shared/contracts/model.json` 来自 Python 静态定义，覆盖字段、默认值、模板、批注和受控词表。它不包含用户记录。数据结构见 [模型 Schema](schemas/network-element-model.schema.json) 和 [IR Schema](schemas/configuration-ir.schema.json)。双端一致性通过共用样本和直接结果比较验证，详见 [测试](TESTING.md)。
+解析、比较和表格编码在 Worker 内运行。CSV、Excel、工程 JSON 和完整差异仍需在内存展开；大量不同的行会增加跨线程结果和渲染开销。大工程先回存并分批处理，详见[测试](TESTING.md)。

@@ -1,0 +1,1208 @@
+{
+  "parser": {
+    "SUBRACK": [
+      {
+        "cmd_type": "SET",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 1,
+          "NAME": "Subrack_01",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_A"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 2,
+          "NAME": "Subrack_02",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_B"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 3,
+          "NAME": "Subrack_03",
+          "TYPE": "OSN8800",
+          "LOCATION": "Room_C"
+        }
+      }
+    ],
+    "BOARD": [
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 1,
+          "SLOT": 1,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 2,
+          "SLOT": 2,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "BOARD",
+        "values": {
+          "ID": 3,
+          "SLOT": 3,
+          "SUBRACK_ID": 1,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 4,
+          "SLOT": 1,
+          "SUBRACK_ID": 2,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "BOARD",
+        "values": {
+          "ID": 5,
+          "SLOT": 2,
+          "SUBRACK_ID": 2,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      }
+    ],
+    "LTE_CELL": [
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 1,
+          "NAME": "Cell_01",
+          "PCI": 100,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 2,
+          "NAME": "Cell_02",
+          "PCI": 101,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 3,
+          "NAME": "Cell_03",
+          "PCI": 102,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 4,
+          "NAME": "Cell_04",
+          "PCI": 103,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 5,
+          "NAME": "Cell_05",
+          "PCI": 104,
+          "FREQ": 2600,
+          "BAND": 7
+        }
+      }
+    ],
+    "NBRRELATION": [
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 1,
+          "SRC_CELL": 1,
+          "DST_CELL": 2,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 2,
+          "SRC_CELL": 2,
+          "DST_CELL": 1,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 3,
+          "SRC_CELL": 1,
+          "DST_CELL": 3,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 4,
+          "SRC_CELL": 3,
+          "DST_CELL": 1,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 5,
+          "SRC_CELL": 2,
+          "DST_CELL": 3,
+          "HOTHRESH": -92
+        }
+      }
+    ],
+    "CELLPARAM": [
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 1,
+          "CELL_NAME": "Cell_01",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 2,
+          "CELL_NAME": "Cell_02",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 3,
+          "CELL_NAME": "Cell_03",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 4,
+          "CELL_NAME": "Cell_04",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 5,
+          "CELL_NAME": "Cell_05",
+          "TX_POWER": 40,
+          "RSRP_BIAS": 6
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 6,
+          "CELL_NAME": "Cell_06",
+          "TX_POWER": 40,
+          "REMARKS": "特殊值,含逗号"
+        }
+      }
+    ],
+    "DM ACTION": [
+      {
+        "cmd_type": "ADD",
+        "table": "DM ACTION",
+        "values": {
+          "NAME": "Act_R_Un_Internet_7D_13GB_Lev2_Noti",
+          "TYPE": 1024,
+          "PARAMS": [
+            "SYS.NOTICE_UNIQUE_ID",
+            "SYS.PRIV_SHORT_NOTICE_ID",
+            "SYS.NOTICE_TYPE",
+            "SYS.SMSC_TYPE"
+          ]
+        }
+      }
+    ],
+    "MULTI WORD": [
+      {
+        "cmd_type": "ADD",
+        "table": "MULTI WORD",
+        "values": {
+          "ID": "01",
+          "NAME": "semi;comma,equals=",
+          "FLAG": true,
+          "VALUE": 1.0,
+          "EMPTY": null,
+          "ITEMS": [
+            "a&b",
+            7,
+            false,
+            null
+          ]
+        }
+      }
+    ],
+    "FALLBACK": [
+      {
+        "cmd_type": "SET",
+        "table": "FALLBACK",
+        "values": {
+          "A": "old",
+          "B": 1
+        }
+      }
+    ]
+  },
+  "types": {
+    "BOARD": {
+      "ID": "integer",
+      "SLOT": "integer",
+      "SUBRACK_ID": "integer",
+      "TYPE": "string",
+      "VERSION": "string"
+    },
+    "CELLPARAM": {
+      "CELL_NAME": "string",
+      "ID": "integer",
+      "REMARKS": "string",
+      "RSRP_BIAS": "integer",
+      "TX_POWER": "integer"
+    },
+    "DM ACTION": {
+      "NAME": "string",
+      "PARAMS": "array",
+      "TYPE": "integer"
+    },
+    "FALLBACK": {
+      "A": "string",
+      "B": "integer"
+    },
+    "LTE_CELL": {
+      "BAND": "integer",
+      "FREQ": "integer",
+      "ID": "integer",
+      "NAME": "string",
+      "PCI": "integer"
+    },
+    "MULTI WORD": {
+      "EMPTY": "string",
+      "FLAG": "boolean",
+      "ID": "string",
+      "ITEMS": "array",
+      "NAME": "string",
+      "VALUE": "decimal"
+    },
+    "NBRRELATION": {
+      "DST_CELL": "integer",
+      "HOTHRESH": "integer",
+      "ID": "integer",
+      "SRC_CELL": "integer"
+    },
+    "SUBRACK": {
+      "ID": "integer",
+      "LOCATION": "string",
+      "NAME": "string",
+      "TYPE": "string"
+    }
+  },
+  "filtered": [
+    {
+      "ID": 2,
+      "SLOT": 2,
+      "SUBRACK_ID": 1,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 4,
+      "SLOT": 1,
+      "SUBRACK_ID": 2,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    }
+  ],
+  "comparison": {
+    "summary": {
+      "added": 2,
+      "removed": 1,
+      "modified": 1,
+      "unchanged": 25
+    },
+    "tables": [
+      {
+        "table_name": "BOARD",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 5,
+        "target_count": 5,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "CELLPARAM",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 6,
+        "target_count": 6,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "DM ACTION",
+        "key_fields": [
+          "NAME"
+        ],
+        "baseline_count": 1,
+        "target_count": 1,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "FALLBACK",
+        "key_fields": [],
+        "baseline_count": 1,
+        "target_count": 1,
+        "warning": "未发现唯一标识字段，无法判定字段级修改；差异按完整配置行识别",
+        "diffs": [
+          {
+            "key": "{\"A\": \"new\", \"B\": 1}",
+            "status": "added",
+            "before": null,
+            "after": {
+              "A": "new",
+              "B": 1
+            },
+            "changes": []
+          },
+          {
+            "key": "{\"A\": \"old\", \"B\": 1}",
+            "status": "removed",
+            "before": {
+              "A": "old",
+              "B": 1
+            },
+            "after": null,
+            "changes": []
+          }
+        ],
+        "summary": {
+          "added": 1,
+          "removed": 1,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "LTE_CELL",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 5,
+        "target_count": 5,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "MULTI WORD",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 1,
+        "target_count": 1,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "NBRRELATION",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 5,
+        "target_count": 5,
+        "warning": null,
+        "diffs": [],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "OTHER",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 0,
+        "target_count": 1,
+        "warning": null,
+        "diffs": [
+          {
+            "key": "ID=4",
+            "status": "added",
+            "before": null,
+            "after": {
+              "ID": 4
+            },
+            "changes": []
+          }
+        ],
+        "summary": {
+          "added": 1,
+          "removed": 0,
+          "modified": 0
+        }
+      },
+      {
+        "table_name": "SUBRACK",
+        "key_fields": [
+          "ID"
+        ],
+        "baseline_count": 3,
+        "target_count": 3,
+        "warning": null,
+        "diffs": [
+          {
+            "key": "ID=1",
+            "status": "modified",
+            "before": {
+              "ID": 1,
+              "NAME": "Subrack_01",
+              "TYPE": "OSN9800",
+              "LOCATION": "Room_A"
+            },
+            "after": {
+              "ID": 1,
+              "NAME": "Updated",
+              "TYPE": "OSN9800",
+              "LOCATION": "Room_A"
+            },
+            "changes": [
+              {
+                "field": "NAME",
+                "before": "Subrack_01",
+                "after": "Updated"
+              }
+            ]
+          }
+        ],
+        "summary": {
+          "added": 0,
+          "removed": 0,
+          "modified": 1
+        }
+      }
+    ]
+  },
+  "roundtrip": {
+    "BOARD": [
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 1,
+          "SLOT": 1,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 2,
+          "SLOT": 2,
+          "SUBRACK_ID": 1,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "BOARD",
+        "values": {
+          "ID": 3,
+          "SLOT": 3,
+          "SUBRACK_ID": 1,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "BOARD",
+        "values": {
+          "ID": 4,
+          "SLOT": 1,
+          "SUBRACK_ID": 2,
+          "TYPE": "LSC",
+          "VERSION": "V1.0"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "BOARD",
+        "values": {
+          "ID": 5,
+          "SLOT": 2,
+          "SUBRACK_ID": 2,
+          "TYPE": "CQ2",
+          "VERSION": "V2.0"
+        }
+      }
+    ],
+    "CELLPARAM": [
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 1,
+          "CELL_NAME": "Cell_01",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 2,
+          "CELL_NAME": "Cell_02",
+          "TX_POWER": 46,
+          "RSRP_BIAS": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 3,
+          "CELL_NAME": "Cell_03",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 4,
+          "CELL_NAME": "Cell_04",
+          "TX_POWER": 43,
+          "RSRP_BIAS": 5
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 5,
+          "CELL_NAME": "Cell_05",
+          "TX_POWER": 40,
+          "RSRP_BIAS": 6
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "CELLPARAM",
+        "values": {
+          "ID": 6,
+          "CELL_NAME": "Cell_06",
+          "TX_POWER": 40,
+          "REMARKS": "特殊值,含逗号"
+        }
+      }
+    ],
+    "DM ACTION": [
+      {
+        "cmd_type": "ADD",
+        "table": "DM ACTION",
+        "values": {
+          "NAME": "Act_R_Un_Internet_7D_13GB_Lev2_Noti",
+          "TYPE": 1024,
+          "PARAMS": [
+            "SYS.NOTICE_UNIQUE_ID",
+            "SYS.PRIV_SHORT_NOTICE_ID",
+            "SYS.NOTICE_TYPE",
+            "SYS.SMSC_TYPE"
+          ]
+        }
+      }
+    ],
+    "FALLBACK": [
+      {
+        "cmd_type": "SET",
+        "table": "FALLBACK",
+        "values": {
+          "A": "old",
+          "B": 1
+        }
+      }
+    ],
+    "LTE_CELL": [
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 1,
+          "NAME": "Cell_01",
+          "PCI": 100,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 2,
+          "NAME": "Cell_02",
+          "PCI": 101,
+          "FREQ": 1800,
+          "BAND": 3
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 3,
+          "NAME": "Cell_03",
+          "PCI": 102,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 4,
+          "NAME": "Cell_04",
+          "PCI": 103,
+          "FREQ": 2100,
+          "BAND": 1
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "LTE_CELL",
+        "values": {
+          "ID": 5,
+          "NAME": "Cell_05",
+          "PCI": 104,
+          "FREQ": 2600,
+          "BAND": 7
+        }
+      }
+    ],
+    "MULTI WORD": [
+      {
+        "cmd_type": "ADD",
+        "table": "MULTI WORD",
+        "values": {
+          "ID": "01",
+          "NAME": "semi;comma,equals=",
+          "FLAG": true,
+          "VALUE": 1.0,
+          "EMPTY": null,
+          "ITEMS": [
+            "a&b",
+            7,
+            false,
+            null
+          ]
+        }
+      }
+    ],
+    "NBRRELATION": [
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 1,
+          "SRC_CELL": 1,
+          "DST_CELL": 2,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 2,
+          "SRC_CELL": 2,
+          "DST_CELL": 1,
+          "HOTHRESH": -95
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 3,
+          "SRC_CELL": 1,
+          "DST_CELL": 3,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 4,
+          "SRC_CELL": 3,
+          "DST_CELL": 1,
+          "HOTHRESH": -90
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "NBRRELATION",
+        "values": {
+          "ID": 5,
+          "SRC_CELL": 2,
+          "DST_CELL": 3,
+          "HOTHRESH": -92
+        }
+      }
+    ],
+    "SUBRACK": [
+      {
+        "cmd_type": "SET",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 1,
+          "NAME": "Subrack_01",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_A"
+        }
+      },
+      {
+        "cmd_type": "SET",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 2,
+          "NAME": "Subrack_02",
+          "TYPE": "OSN9800",
+          "LOCATION": "Room_B"
+        }
+      },
+      {
+        "cmd_type": "ADD",
+        "table": "SUBRACK",
+        "values": {
+          "ID": 3,
+          "NAME": "Subrack_03",
+          "TYPE": "OSN8800",
+          "LOCATION": "Room_C"
+        }
+      }
+    ]
+  },
+  "validation": [
+    {
+      "sheet": "Entity",
+      "row": null,
+      "column": "key_field",
+      "message": "APN.missing 未在 Attribute 定义"
+    }
+  ],
+  "ir": {
+    "entities": [
+      {
+        "entity_type": "APN",
+        "entity_key": "test-apn",
+        "operation": "CREATE",
+        "attributes": {
+          "name": "test-apn",
+          "apn_type": "TEST_DATA",
+          "pcrf_id": "TEST_POLICY_01",
+          "service_list": [
+            "1001",
+            "1002"
+          ]
+        },
+        "source_command": "ADD APN"
+      },
+      {
+        "entity_type": "PCRF",
+        "entity_key": "TEST_POLICY_01",
+        "operation": "CREATE",
+        "attributes": {
+          "id": "TEST_POLICY_01",
+          "ip": "10.10.10.1"
+        },
+        "source_command": "ADD PCRF"
+      },
+      {
+        "entity_type": "SERVICE",
+        "entity_key": "1001",
+        "operation": "CREATE",
+        "attributes": {
+          "id": "1001",
+          "name": "Test Service A"
+        },
+        "source_command": "ADD SERVICE"
+      },
+      {
+        "entity_type": "SERVICE",
+        "entity_key": "1002",
+        "operation": "CREATE",
+        "attributes": {
+          "id": "1002",
+          "name": "Test Service B"
+        },
+        "source_command": "ADD SERVICE"
+      },
+      {
+        "entity_type": "APN_SERVICE_BINDING",
+        "entity_key": "test-apn:1001",
+        "operation": "CREATE",
+        "attributes": {
+          "id": "test-apn:1001",
+          "apn_id": "test-apn",
+          "service_id": "1001",
+          "priority": 7
+        },
+        "source_command": "ADD APN SERVICE BINDING"
+      }
+    ],
+    "relations": [
+      {
+        "relation_id": "APN_PCRF",
+        "relation_type": "CONTROLLED_BY",
+        "source_entity": "APN",
+        "source_key": "test-apn",
+        "target_entity": "PCRF",
+        "target_key": "TEST_POLICY_01",
+        "cardinality": "N:1",
+        "relation_entity": ""
+      },
+      {
+        "relation_id": "APN_SERVICE",
+        "relation_type": "USES",
+        "source_entity": "APN",
+        "source_key": "test-apn",
+        "target_entity": "SERVICE",
+        "target_key": "1001",
+        "cardinality": "N:M",
+        "relation_entity": ""
+      },
+      {
+        "relation_id": "APN_SERVICE",
+        "relation_type": "USES",
+        "source_entity": "APN",
+        "source_key": "test-apn",
+        "target_entity": "SERVICE",
+        "target_key": "1002",
+        "cardinality": "N:M",
+        "relation_entity": ""
+      },
+      {
+        "relation_id": "BINDING_APN",
+        "relation_type": "BELONGS_TO",
+        "source_entity": "APN_SERVICE_BINDING",
+        "source_key": "test-apn:1001",
+        "target_entity": "APN",
+        "target_key": "test-apn",
+        "cardinality": "N:1",
+        "relation_entity": "APN_SERVICE_BINDING"
+      },
+      {
+        "relation_id": "BINDING_SERVICE",
+        "relation_type": "USES",
+        "source_entity": "APN_SERVICE_BINDING",
+        "source_key": "test-apn:1001",
+        "target_entity": "SERVICE",
+        "target_key": "1001",
+        "cardinality": "N:1",
+        "relation_entity": "APN_SERVICE_BINDING"
+      }
+    ],
+    "warnings": [
+      "未知命令: ADD UNKNOWN"
+    ]
+  },
+  "businesses": [
+    {
+      "business_id": "TEST_DATA_SERVICE",
+      "business_name": "Test Data Service",
+      "matched": true,
+      "status": "MATCHED",
+      "matched_rules": [
+        "I1",
+        "I2"
+      ],
+      "missing_rules": [],
+      "required_rule_count": 2,
+      "matched_required_count": 2,
+      "optional_rule_count": 0,
+      "matched_optional_count": 0,
+      "completeness": 100.0,
+      "related_entities": [
+        "APN:test-apn"
+      ],
+      "related_relations": [],
+      "evidence": [
+        {
+          "entity": "APN:test-apn",
+          "attributes": {
+            "name": "test-apn",
+            "apn_type": "TEST_DATA",
+            "pcrf_id": "TEST_POLICY_01",
+            "service_list": [
+              "1001",
+              "1002"
+            ]
+          }
+        },
+        {
+          "entity": "APN:test-apn",
+          "attributes": {
+            "name": "test-apn",
+            "apn_type": "TEST_DATA",
+            "pcrf_id": "TEST_POLICY_01",
+            "service_list": [
+              "1001",
+              "1002"
+            ]
+          }
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "business_id": "TEST_POLICY_SERVICE",
+      "business_name": "Test Policy Controlled Service",
+      "matched": true,
+      "status": "MATCHED",
+      "matched_rules": [
+        "P1"
+      ],
+      "missing_rules": [],
+      "required_rule_count": 1,
+      "matched_required_count": 1,
+      "optional_rule_count": 0,
+      "matched_optional_count": 0,
+      "completeness": 100.0,
+      "related_entities": [
+        "APN:test-apn",
+        "PCRF:TEST_POLICY_01"
+      ],
+      "related_relations": [
+        "CONTROLLED_BY"
+      ],
+      "evidence": [
+        {
+          "relation": "CONTROLLED_BY",
+          "source": "APN:test-apn",
+          "target": "PCRF:TEST_POLICY_01"
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "template": {
+    "model_info": {
+      "model_id": "TEST_NE_MODEL",
+      "model_name": "Test Network Element Model",
+      "vendor": "TEST_VENDOR",
+      "ne_type": "TEST_NE_TYPE",
+      "product": "TEST_PRODUCT",
+      "software_min": "V1.0",
+      "software_max": "V1.9",
+      "model_version": "1.0.0",
+      "status": "INACTIVE",
+      "description": "Replace the example values with the target network element model"
+    },
+    "entities": [
+      {
+        "entity_id": "APN",
+        "entity_name": "APN",
+        "key_field": "name",
+        "entity_type": "NORMAL",
+        "description": "Example entity"
+      }
+    ],
+    "attributes": [
+      {
+        "entity_id": "APN",
+        "attribute_id": "name",
+        "source_field": "APN",
+        "data_type": "string",
+        "required": true,
+        "default": null,
+        "transform": "",
+        "enum_group": "",
+        "description": "Example key attribute"
+      }
+    ],
+    "relations": [],
+    "command_mappings": [
+      {
+        "command_pattern": "ADD APN",
+        "operation": "CREATE",
+        "entity_id": "APN",
+        "parser_type": "MML",
+        "key_mapping": "APN",
+        "description": "Example command mapping"
+      }
+    ],
+    "enums": [],
+    "business_rules": []
+  },
+  "xlsx": [
+    {
+      "ID": 1,
+      "SLOT": 1,
+      "SUBRACK_ID": 1,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 2,
+      "SLOT": 2,
+      "SUBRACK_ID": 1,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 3,
+      "SLOT": 3,
+      "SUBRACK_ID": 1,
+      "TYPE": "CQ2",
+      "VERSION": "V2.0"
+    },
+    {
+      "ID": 4,
+      "SLOT": 1,
+      "SUBRACK_ID": 2,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 5,
+      "SLOT": 2,
+      "SUBRACK_ID": 2,
+      "TYPE": "CQ2",
+      "VERSION": "V2.0"
+    }
+  ],
+  "csv": [
+    {
+      "ID": 1,
+      "SLOT": 1,
+      "SUBRACK_ID": 1,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 2,
+      "SLOT": 2,
+      "SUBRACK_ID": 1,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 3,
+      "SLOT": 3,
+      "SUBRACK_ID": 1,
+      "TYPE": "CQ2",
+      "VERSION": "V2.0"
+    },
+    {
+      "ID": 4,
+      "SLOT": 1,
+      "SUBRACK_ID": 2,
+      "TYPE": "LSC",
+      "VERSION": "V1.0"
+    },
+    {
+      "ID": 5,
+      "SLOT": 2,
+      "SUBRACK_ID": 2,
+      "TYPE": "CQ2",
+      "VERSION": "V2.0"
+    }
+  ]
+}
