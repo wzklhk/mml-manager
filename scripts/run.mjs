@@ -1,12 +1,37 @@
 import { join } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { versionCommand } from "./version.ts";
 import { clean } from "./outputs.mjs";
 process.chdir(join(import.meta.dirname, ".."));
 const help =
   "run.ps1 / bash run.sh dev | preview | build [--onedir|--onefile|--all] | test | lint | typecheck | format | format:check | version [check|beta|stable|sync|next|set X.Y.Z] | clean [--all|--dist|--release] | release | help";
+function ensureDependencies() {
+  const { packages } = JSON.parse(readFileSync("package-lock.json", "utf8"));
+  // Check direct dependencies of the root and workspaces, including hoisted packages.
+  const ready = Object.entries(packages).every(([dir, pkg]) => {
+    if (dir.split("/").includes("node_modules")) return true;
+    return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).every(
+      (name) =>
+        existsSync(join(dir, "node_modules", name, "package.json")) ||
+        existsSync(join("node_modules", name, "package.json")),
+    );
+  });
+  if (ready) return;
+
+  console.log("Missing dependencies. Installing with npm ci --include=dev...");
+  const child =
+    process.platform === "win32"
+      ? spawnSync("cmd.exe", ["/d", "/c", "npm.cmd ci --include=dev"], { stdio: "inherit" })
+      : spawnSync("npm", ["ci", "--include=dev"], { stdio: "inherit" });
+  if (child.error) throw child.error;
+  if (child.status !== 0) {
+    process.exitCode = child.status ?? 1;
+    throw Error("Dependency installation failed. Check npm output above.");
+  }
+}
 function run(tool, ...args) {
+  ensureDependencies();
   const file = join("node_modules", tool);
   if (!existsSync(file)) throw Error("Missing " + tool + ". Run npm ci first.");
   const child = spawnSync(process.execPath, [file, ...args], { stdio: "inherit" });
@@ -31,6 +56,7 @@ async function execute(cmd, ...args) {
       return;
     case "dev":
     case "preview": {
+      ensureDependencies();
       const vite = await import("vite");
       const config = { configFile: "apps/web/vite.config.mjs", build: { outDir: join(process.cwd(), "dist/onedir") } };
       if (cmd === "preview" && !existsSync("dist/onedir/index.html")) throw Error("Build OneDir first");
@@ -39,7 +65,9 @@ async function execute(cmd, ...args) {
       return;
     }
     case "build":
+      if (args.length && !["--onedir", "--onefile", "--all"].includes(args[0])) throw Error(help);
       versionCommand(["check"]);
+      ensureDependencies();
       return (await import("./build.mjs")).compile(args[0]);
     case "test":
       return run("vitest/vitest.mjs", "run");
@@ -63,7 +91,7 @@ async function execute(cmd, ...args) {
       throw Error(help);
   }
 }
-const [cmd = "help", ...args] = process.argv.slice(2);
+const [cmd = "dev", ...args] = process.argv.slice(2);
 try {
   await execute(cmd, ...args);
 } catch (error) {
