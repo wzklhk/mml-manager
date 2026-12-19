@@ -4,8 +4,29 @@ import { spawnSync } from "node:child_process";
 import { versionCommand } from "./version.ts";
 import { clean } from "./outputs.mjs";
 process.chdir(join(import.meta.dirname, ".."));
-const help =
-  "run.ps1 / bash run.sh dev | preview | build [--onedir|--onefile|--all] | test | lint | typecheck | format | format:check | version [check|beta|stable|sync|next|set X.Y.Z] | clean [--all|--dist|--release] | release | help";
+const help = `Usage: .\\run.ps1 [command]  |  bash run.sh [command]
+
+  help, -h, --help                 Show this help (default)
+  build [--onedir|--onefile|--all] Build static HTML (default: --onedir)
+  dev                              Start the Vite development server
+  preview                          Serve an existing OneDir build
+
+  test                             Run tests
+  lint                             Check code with ESLint
+  typecheck                        Check TypeScript and Vue types
+  format:check                     Check formatting
+  format                           Rewrite files with Prettier
+
+  version                          Show version and channel
+  version check                    Check version consistency
+  version next|beta|stable         Advance the version
+  version set X.Y.Z                Set a specific version
+  version sync                     Sync version metadata
+  release                          Run checks, build both formats and package
+  clean                            Remove builds and current release outputs
+  clean --dist                     Remove builds only
+  clean --release                  Remove current release outputs only
+  clean --all                      Remove builds and all tracked release outputs`;
 function ensureDependencies() {
   const { packages } = JSON.parse(readFileSync("package-lock.json", "utf8"));
   // Check direct dependencies of the root and workspaces, including hoisted packages.
@@ -91,7 +112,7 @@ async function execute(cmd, ...args) {
       throw Error(help);
   }
 }
-const [cmd = "dev", ...args] = process.argv.slice(2);
+const [cmd = "help", ...args] = process.argv.slice(2);
 try {
   await execute(cmd, ...args);
 } catch (error) {

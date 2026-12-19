@@ -155,7 +155,7 @@ test("Pages preserves only the confirmed opposite environment", () => {
   expect(() => assemble(second, first, third, "feature/x")).toThrow();
 });
 
-test("runner installs missing dev dependencies once before build and defaults to dev", ({ onTestFinished }) => {
+test("runner defaults to help and installs missing dependencies once before build", ({ onTestFinished }) => {
   const root = temp();
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "scripts"));
@@ -192,10 +192,14 @@ test("runner installs missing dev dependencies once before build and defaults to
       encoding: "utf8",
       env: { ...process.env, npm_config_offline: "true", npm_config_omit: "dev" },
     });
-  run("help");
+  const help = run("help");
+  expect(help).toContain("build");
+  expect(run()).toBe(help);
+  expect(run("-h")).toBe(help);
+  expect(run("--help")).toBe(help);
   run("version", "check");
   expect(existsSync(join(root, "node_modules"))).toBe(false);
   expect(run("build")).toContain("built");
   expect(run("build").trim()).toBe("built");
-  expect(run().trim()).toBe("started");
+  expect(run("dev").trim()).toBe("started");
 }, 15000);
