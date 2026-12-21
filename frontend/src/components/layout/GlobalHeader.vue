@@ -17,7 +17,7 @@
       </nav>
 
       <div class="global-header-end">
-        <WorkspaceMenu v-if="capabilities.localFiles" />
+        <WorkspaceMenu />
         <el-dropdown trigger="hover" @command="setLang">
           <button
             type="button"

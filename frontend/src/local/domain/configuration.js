@@ -127,7 +127,8 @@ function defineTable(
   const normalized = Object.fromEntries(
     columns.map((k) => [k, Object.hasOwn(column_types, k) ? column_types[k] : "string"]),
   );
-  let rows = [];
+  let rows = [],
+    tableId;
   if (update) {
     const source = table(db, old);
     const mapping = column_mapping ?? Object.fromEntries(columns.map((k) => [k, k]));
@@ -145,10 +146,11 @@ function defineTable(
         throw Error("无法修改表属性：第 " + r.id + " 行" + e.message);
       }
     });
+    tableId = source.table_id;
     delete tables[old];
   }
   const info = { table_name: name, columns, column_types: normalized };
-  tables[name] = { ...info, rows };
+  tables[name] = { ...info, rows, table_id: tableId || uuid() };
   return { message: update ? "表属性修改成功" : "表创建成功", table: { ...info, count: rows.length } };
 }
 function config(db, t, row, fill = false) {
@@ -222,7 +224,7 @@ function writeRow(db, { id, table_name, config_data }, update) {
   for (const [key, v] of Object.entries(values)) {
     if (!Object.hasOwn(t.column_types, key)) t.column_types[key] = mergeType(undefined, v, false) ?? "string";
   }
-  t.columns = [...new Set([...t.columns, ...Object.keys(values)])].sort();
+  t.columns = [...new Set([...t.columns, ...Object.keys(values)])];
   return update ? { message: "配置更新成功" } : { message: "新增成功", id };
 }
 function remove(db, { table_name, ids }) {

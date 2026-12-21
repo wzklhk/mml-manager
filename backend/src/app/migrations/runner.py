@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from sqlite3 import Connection
 
-from ..repositories.sqlite import DatabaseConnection
+from ..repositories.sqlite import DatabaseConnection, backup_database, get_db_path
 
 
 def _model_definition_v1(db: Connection) -> None:
@@ -61,6 +61,11 @@ def run_migrations(db_path: str | None = None) -> None:
             "(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
         )
         applied = {row["version"] for row in db.execute("SELECT version FROM _schema_migrations")}
+        if (
+            any(version not in applied for version, _, _ in MIGRATIONS)
+            and db.execute("SELECT 1 FROM sqlite_master WHERE name='model_definition'").fetchone()
+        ):
+            backup_database(db, db_path or get_db_path())
         for version, name, migration in MIGRATIONS:
             if version in applied:
                 continue

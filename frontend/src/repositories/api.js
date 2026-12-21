@@ -1,8 +1,64 @@
 import client from "../api/client";
-export const workspace = null;
+import { reactive } from "vue";
+import { download } from "../services/download";
+const state = reactive({ server: true, busy: 0, generation: 0, recent: [] });
+function sync(info) {
+  const switched = state.session && state.session !== info.session;
+  Object.assign(state, info, { exported: false });
+  if (switched) state.generation++;
+}
+const endpoint = "/api/projects";
+const ready = client
+  .get(endpoint)
+  .then((r) => sync(r.data))
+  .catch(() => {
+    state.failed = true;
+  });
+client.interceptors.request.use(async (cfg) => {
+  await ready;
+  if (!state.session) throw Error("Server unavailable");
+  cfg.headers["X-MML-Session"] = state.session;
+  return cfg;
+});
+async function change(action, data = {}) {
+  sync(await body(client.post(endpoint + "/" + action, data)));
+}
+export const workspace = {
+  state,
+  reset: (name) => change(name ? "new" : "close", { name }),
+  recent: (projectId) => change("activate", { projectId }),
+  managed: (projectId, reload = false) => change("open", { projectId, reload }),
+  async open(file, reload = false) {
+    const form = new FormData();
+    form.append("file", file);
+    await change("import?reload=" + reload, form);
+  },
+  async save(as, name) {
+    await change(as ? "save-as" : "save", { name });
+    return "saved";
+  },
+  async exportPack() {
+    download(await body(client.post(endpoint + "/export", {}, { responseType: "blob" })), "project.mmlpack");
+    state.exported = true;
+    return "downloaded";
+  },
+};
 
 client.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (!response.config.url.startsWith(endpoint)) {
+      if (response.headers["x-mml-session"] && response.headers["x-mml-session"] !== state.session)
+        throw Error("Project changed");
+      if (
+        response.config.method !== "get" &&
+        !/\/(export|compare-configurations|business-analysis|validate)$/.test(response.config.url)
+      ) {
+        state.local = true;
+        state.exported = false;
+      }
+    }
+    return response;
+  },
   async (error) => {
     let data = error.response?.data;
     if (data instanceof Blob) {

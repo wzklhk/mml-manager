@@ -32,6 +32,8 @@
 
 ## 工作区 v1
 
+旧版文件仍可打开。另存会使用 v2，不修改源文件。
+
 最小空文件如下。文件名以 `.mmlproj` 结尾，内容为 UTF-8 JSON。
 
 ```json
@@ -41,3 +43,18 @@
 - 每项快照含 id、name、network_element、loaded_at 和以命令表名为键的 tables。每个表保存 table_name、columns、column_types、rows。每行保存正整数 id、cmd_type 和 values。nextId 大于工作区内所有行 ID。
 - 标量可为字符串、数字、布尔值或 null。数组至少包含两个标量。字段类型为 string、integer、decimal、boolean、array。模型记录保存版本、状态、时间及完整 model，包括关系定义、命令映射、枚举和业务规则。
 - 打开时检查版本、主键、活动引用、列、值和模型一致性。失败保留旧工作区。工作区不携带系统文件句柄、语言、主题、查询筛选条件、分析结果或服务器设置。
+
+## 工程 v2
+
+[入口、目录索引及行 Schema](schemas/project.schema.json) 中 `$defs.catalog` 和 `$defs.row` 分别描述索引及单行。模型文件是带完整 [model](schemas/network-element-model.schema.json) 的 v1 注册记录。参考[可打开的目录](../shared/projects/Demo)与[保存协议](PROJECTS.md)。大小和 SHA-256 按原始字节计算，勿自动转换换行。JSON 数字必须有限、绝对值不超过 9007199254740991，双精度最短十进制往返须等值。精密数值和长号码应使用字符串。
+
+| 工程 API | 输入与结果 |
+| --- | --- |
+| GET /api/projects | 返回 projectId、name、session、revision（版本与目录摘要）、local（工作副本有改动）、recent |
+| POST /api/projects/new、save-as | JSON `{"name":"Demo"}`，生成独立 UUID |
+| POST /api/projects/import | multipart 字段 file，按内容识别 v1 或 ZIP。冲突时先确认，再加 `?reload=true` |
+| POST /api/projects/open、activate | JSON `{"projectId":"UUID"}`，分别读取受限目录、切回本机副本。open 可显式传 reload 布尔值 |
+| POST /api/projects/save、close | JSON `{}`，写入目录或关闭后进入空白工作副本。保留原库 |
+| POST /api/projects/export | 下载当前副本的 .mmlpack，不清除待保存状态 |
+
+更改成功返回新状态。UI 在后续 API 请求发送 `X-MML-Session`，错代请求返回 409。文件与结构错误返回 400，冲突返回 409。会话标识用于防止过期请求，服务本身没有鉴权。客户端目录通过包传输，服务器接口不接受任意文件路径。

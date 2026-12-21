@@ -6,6 +6,7 @@
 
 import os
 import sqlite3
+from uuid import uuid4
 from contextlib import nullcontext
 import json
 from pathlib import Path
@@ -110,6 +111,9 @@ def init_db(db_path: str = None) -> str:
 def init_snapshot_schema(db_path: str = None) -> None:
     """Create the normalized schema used by the web application's imports."""
     with DatabaseConnection(db_path=db_path) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_mml_snapshot_tables'").fetchone():
+            if "table_id" not in {r["name"] for r in db.execute("PRAGMA table_info(_mml_snapshot_tables)")}:
+                backup_database(db, db_path or get_db_path())
         db.execute("PRAGMA journal_mode = WAL;")
         db.executescript(
             """
@@ -142,6 +146,10 @@ def init_snapshot_schema(db_path: str = None) -> None:
                 key TEXT PRIMARY KEY,
                 value TEXT
             );
+            CREATE TABLE IF NOT EXISTS project_resources (
+                id TEXT PRIMARY KEY,
+                content BLOB NOT NULL
+            );
             """
         )
         table_columns = {row["name"] for row in db.execute("PRAGMA table_info(_mml_snapshot_tables)")}
@@ -149,6 +157,23 @@ def init_snapshot_schema(db_path: str = None) -> None:
             db.execute("ALTER TABLE _mml_snapshot_tables ADD COLUMN column_types_json TEXT NOT NULL DEFAULT '{}'")
         if "type_inference_version" not in table_columns:
             db.execute("ALTER TABLE _mml_snapshot_tables ADD COLUMN type_inference_version INTEGER NOT NULL DEFAULT 0")
+        if "table_id" not in table_columns:
+            db.execute("ALTER TABLE _mml_snapshot_tables ADD COLUMN table_id TEXT")
+            db.execute("UPDATE _mml_snapshot_tables SET table_id=lower(hex(randomblob(16))) WHERE table_id IS NULL")
+        db.execute(
+            """CREATE TRIGGER IF NOT EXISTS assign_table_id AFTER INSERT ON _mml_snapshot_tables
+                    WHEN NEW.table_id IS NULL BEGIN UPDATE _mml_snapshot_tables
+                    SET table_id=lower(hex(randomblob(16))) WHERE rowid=NEW.rowid; END"""
+        )
+
+
+def backup_database(db, path):
+    target = str(path) + "." + uuid4().hex + ".bak"
+    copy = sqlite3.connect(target)
+    try:
+        db.backup(copy)
+    finally:
+        copy.close()
 
 
 def insert_snapshot(snapshot_id: str, name: str, network_element: str, loaded_at: str, tables: Dict) -> None:
@@ -492,7 +517,7 @@ def update_snapshot_table(
     types_json = json.dumps(column_types, ensure_ascii=False)
     with DatabaseConnection() as db:
         existing = db.execute(
-            "SELECT row_count FROM _mml_snapshot_tables WHERE snapshot_id=? AND table_name=?",
+            "SELECT row_count,table_id FROM _mml_snapshot_tables WHERE snapshot_id=? AND table_name=?",
             (snapshot_id, original_table_name),
         ).fetchone()
         if not existing:
@@ -510,6 +535,10 @@ def update_snapshot_table(
                 "(snapshot_id, table_name, columns_json, column_types_json, type_inference_version, row_count) "
                 "VALUES (?, ?, ?, ?, 1, ?)",
                 (snapshot_id, table_name, columns_json, types_json, existing["row_count"]),
+            )
+            db.execute(
+                "UPDATE _mml_snapshot_tables SET table_id=? WHERE snapshot_id=? AND table_name=?",
+                (existing["table_id"], snapshot_id, table_name),
             )
             for row in rows:
                 db.execute(
@@ -557,7 +586,7 @@ def insert_snapshot_row(snapshot_id: str, table_name: str, cmd_type: str, values
         ).fetchone()
         if not table:
             raise ValueError(f"表 {table_name} 不存在")
-        columns = sorted(set(json.loads(table["columns_json"])) | set(values))
+        columns = list(dict.fromkeys([*json.loads(table["columns_json"]), *values]))
         cursor = db.execute(
             "INSERT INTO _mml_snapshot_rows(snapshot_id, table_name, cmd_type, values_json) VALUES (?, ?, ?, ?)",
             (snapshot_id, table_name, cmd_type, json.dumps(values, ensure_ascii=False)),
@@ -583,7 +612,7 @@ def update_snapshot_row(snapshot_id: str, table_name: str, row_id: int, values: 
             (json.dumps(values, ensure_ascii=False), snapshot_id, table_name, row_id),
         )
         if cursor.rowcount:
-            columns = sorted(set(json.loads(table["columns_json"])) | set(values))
+            columns = list(dict.fromkeys([*json.loads(table["columns_json"]), *values]))
             db.execute(
                 "UPDATE _mml_snapshot_tables SET columns_json=? WHERE snapshot_id=? AND table_name=?",
                 (json.dumps(columns, ensure_ascii=False), snapshot_id, table_name),

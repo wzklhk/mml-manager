@@ -4,7 +4,8 @@ import { models, validateRegistry } from "./models.js";
 import { analyze } from "./domain/analysis.js";
 import { importFiles, exportFile } from "./tabular.js";
 import { writes } from "../repositories/interfaces.js";
-import { checkFile } from "../utils/files.js";
+import { identify, readProject, saveProject } from "./archive.js";
+import { openStore } from "./indexeddb.js";
 
 const actions = { ...configuration, ...models, analyze, importFiles, exportFile };
 const empty = () => ({ format: "mml-manager", version: 1, active_id: null, nextId: 1, snapshots: [], models: [] });
@@ -58,44 +59,98 @@ function validate(db) {
   return db;
 }
 export function createSession() {
-  let current = empty(),
-    store;
+  let current = identify(empty()),
+    store,
+    detached,
+    detachedId;
+  current.project.local = false;
+  function info() {
+    return { ...current.project, recent: store?.recent?.() || [] };
+  }
+  async function publish(next) {
+    await store?.save(next);
+    current = next;
+    return info();
+  }
   return {
     async restore(storage) {
       const data = await storage.load();
-      if (data) current = validate(data);
+      if (data) {
+        current = identify(validate(data));
+        if (storage.legacy?.()) await storage.save(current);
+      }
       store = storage;
+      return info();
     },
     async execute(action, input) {
       if (action === "fileMode") {
+        detached = store;
+        detachedId = current.project.projectId;
         store = undefined;
         return;
       }
       if (action === "backup") return new Blob([JSON.stringify(current)], { type: "application/json" });
-      if (action === "open" || action === "reset") {
-        let next = empty();
-        if (action === "open") {
-          checkFile(input, /\.mmlproj$/i, 256);
-          let data;
-          try {
-            data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await input.arrayBuffer()));
-          } catch {
-            throw Error("工作区文件损坏");
-          }
-          next = validate(data);
-        }
-        await store?.save(action === "reset" ? null : next);
+      if (action === "info") return info();
+      if (action === "indexedMode") {
+        const storage = detached || (await openStore(input));
+        if (!detached) await storage.load();
+        const existing = await storage.find(current.project.projectId);
+        if (existing && (!detached || current.project.projectId !== detachedId))
+          throw Error("Conflict: use Save As before switching to IndexedDB");
+        const next = {
+          ...current,
+          project: { ...current.project, local: current.project.local || !current.project.revision },
+        };
+        await storage.save(next);
         current = next;
-        return;
+        store = storage;
+        detached = undefined;
+        return info();
+      }
+      if (action === "saveProject") {
+        const result = await saveProject(validate(current), input);
+        if (input.root || input.as) await publish({ ...current, project: result.project });
+        return { ...info(), blob: result.blob };
+      }
+      if (action === "recent") {
+        const data = await store?.find(input);
+        check(data, "Please authorize the directory or open the package again");
+        return publish(validate(data));
+      }
+      if (action === "reset") return publish(identify(empty(), input || "Untitled"));
+      if (action === "open") {
+        const next = validate(await readProject(input.file || input));
+        const same = current.project.projectId === next.project.projectId;
+        const old = same ? current : await store?.find(next.project.projectId);
+        if (old?.project.local && !input.reload) {
+          if (
+            old.project.revision === next.project.revision &&
+            old.project.catalogSha256 === next.project.catalogSha256
+          )
+            return publish(old);
+          throw Error("Conflict: keep local changes or Save As before reloading");
+        }
+        return publish(next);
       }
       check(Object.hasOwn(actions, action), "未知操作");
       if (!writes.includes(action)) return actions[action](current, input);
       // All mutations run in the worker against an isolated candidate, including multi-file imports.
       const next = structuredClone(current);
       const result = await actions[action](next, input);
-      check(new Blob([JSON.stringify(next)]).size <= 256 * 1024 * 1024, "工作区超过 256 MB");
-      await store?.save(next);
-      current = next;
+      check(
+        new Blob([
+          JSON.stringify(next, (_, v) => {
+            if (typeof v === "number")
+              check(Number.isFinite(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER, "Unsafe numeric precision");
+            return v;
+          }),
+        ]).size +
+          (next.resources || []).reduce((size, r) => size + r.content.size, 0) <=
+          256 * 1024 * 1024,
+        "工作区超过 256 MB",
+      );
+      identify(next).project.local = true;
+      await publish(next);
       return result;
     },
   };

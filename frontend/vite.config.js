@@ -23,7 +23,7 @@ export default defineConfig(({ command, mode }) => {
     build: { outDir, emptyOutDir: !standalone },
     server: {
       port: 8080,
-      proxy: standalone ? undefined : { "/api": { target: "http://localhost:5000", changeOrigin: true } },
+      proxy: standalone ? undefined : { "/api": { target: "http://127.0.0.1:5000", changeOrigin: true } },
     },
   };
 });

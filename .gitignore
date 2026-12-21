@@ -261,3 +261,8 @@ AGENTS.md
 
 # Portable offline projects contain user data
 *.mmlproj
+*.mmlpack
+!shared/projects/**/*.mmlproj
+/release/
+/packages/
+/.mml-output/

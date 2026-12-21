@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MML Manager project v2",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "projectId",
+    "name",
+    "revision",
+    "catalog",
+    "catalogSha256"
+  ],
+  "properties": {
+    "format": {
+      "const": "mml-manager"
+    },
+    "version": {
+      "const": 2
+    },
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "catalog": {
+      "type": "string",
+      "pattern": "^revisions/[a-z0-9_-]+/catalog\\.json$"
+    },
+    "catalogSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "catalog": {
+      "type": "object",
+      "required": [
+        "nextId",
+        "active_id",
+        "snapshots",
+        "models"
+      ],
+      "properties": {
+        "nextId": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "active_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "loaded_at",
+              "network_element",
+              "tables"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "loaded_at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "network_element": {
+                "type": "string"
+              },
+              "tables": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "table_id",
+                    "table_name",
+                    "columns",
+                    "column_types",
+                    "count",
+                    "size",
+                    "path",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "table_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$"
+                    },
+                    "table_name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "column_types": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "enum": [
+                          "string",
+                          "integer",
+                          "decimal",
+                          "array",
+                          "boolean"
+                        ]
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^revisions/[a-z0-9_-]+/(?:tables/[a-z0-9_-]+\\.ndjson|models/[a-z0-9_-]+\\.json)$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "fileId",
+              "status",
+              "size",
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fileId": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,64}$"
+              },
+              "status": {
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^revisions/[a-z0-9_-]+/(?:tables/[a-z0-9_-]+\\.ndjson|models/[a-z0-9_-]+\\.json)$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "path",
+              "size",
+              "sha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,64}$"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^revisions/[a-z0-9_-]+/resources/[a-z0-9_-]+\\.bin$"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777216
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "id",
+        "cmd_type",
+        "values"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cmd_type": {
+          "enum": [
+            "ADD",
+            "SET"
+          ]
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "minItems": 2
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

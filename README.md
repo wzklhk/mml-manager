@@ -11,13 +11,17 @@
 - 基线与现网 MML 的新增、删除、修改及字段级对比
 - 完整解析 `ADD`/`SET`，兼容含空格命令名、单双引号值、UTF-8 与 GB18030
 - 导入会按网元/文件创建彼此隔离、可切换和删除的配置集；查看、编辑、删除和导出均操作当前配置集
-- 服务器版使用 SQLite，离线版使用可移植的 .mmlproj 文件或 IndexedDB
+- Server 使用独立 SQLite 工作库，Standalone 使用内存或 IndexedDB。两端共用 v2 工程目录与便携包
 - 服务器查询采用有容量上限的进程内 LRU 缓存，未命中时读取 SQLite；写操作同步更新数据库并刷新相关缓存
 - Vue 3 + Element Plus 界面，支持中英文、明暗主题和模块化工作台
 
 ## 快速启动
 
-已有离线 HTML 时，直接双击 `dist/standalone/index.html`。将配置导入后，使用右上角的「工作区」菜单保存。复制 HTML 只会复制应用，迁移数据请另带 `.mmlproj`。
+临时分析可直接双击离线 HTML。长期管理可解压本机 Server 包，运行 Windows 的 `mml-manager.exe` 或 Linux 的 `./mml-manager`，打开 http://127.0.0.1:5000 。两种交付都无需安装开发工具。
+
+右上角「工作区」管理工程。迁移请导出 **`.mmlpack`** 或复制完整目录，单独复制 v2 的 `.mmlproj` 入口无法恢复。可以用 [旧版样例](shared/projects/v1.mmlproj) 或 [完整目录](shared/projects/Demo) 试读。请先阅读[保存和恢复说明](docs/PROJECTS.md)。
+
+从源码制作交付物可运行 `.\run.ps1 package server` 或 `bash run.sh package standalone`。执行 `.\run.ps1 release` 或 `bash run.sh release` 将测试和归档当前平台 Server 与通用 HTML 到 `release/v0.1.4/`。完整双平台矩阵见[部署](docs/DEPLOYMENT.md)。
 
 从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认采用服务器模式。终端环境变量优先。
 
