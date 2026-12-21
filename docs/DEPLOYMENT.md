@@ -15,16 +15,16 @@
 
 ## 命令
 
-Windows 使用 `.\run.ps1`，Linux 和 macOS 使用 `bash run.sh`，参数相同。
+Windows 使用 `.\run.ps1`，Linux 和 macOS 使用 `bash run.sh`，参数相同。无参数只显示帮助，不安装依赖。`APP_MODE` 和 `STANDALONE_STORAGE` 可用 `KEY=value` 写在命令前后，仅本次生效，优先于环境变量和 `.env`。例如 `bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file`。命令行指定存储方式时需使用离线模式。
 
 | 参数 | server | standalone |
 | --- | --- | --- |
-| 无参数或 default | 构建后持续运行 FastAPI | 构建、校验、打印路径并退出 |
+| default | 构建后持续运行 FastAPI | 构建、校验、打印路径并退出 |
 | build | 仅构建到 `backend/src/app/static` | 仅生成并校验 `dist/standalone/index.html` |
 | start | 使用已有静态资源启动服务 | 校验已有 HTML 的模式并打印路径 |
 | dev | FastAPI 与 Vite 热更新，按 Ctrl+C 停止 | 只运行 Vite，用于开发 |
 | test | 前端、pytest、跨语言契约 | 前端、构建和浏览器离线验收 |
-| help | 显示用法 | 显示用法 |
+| 无参数、help、-h 或 --help | 显示用法 | 显示用法 |
 
 不要直接打开服务器版的静态入口。开发时默认 Vite 端口 8080，`/api` 代理到 `http://localhost:5000`。若修改后端端口，请同步设置开发代理或公开 API 基址。离线分发请使用 [单文件说明](STANDALONE.md)。
 
