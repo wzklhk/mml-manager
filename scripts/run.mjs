@@ -5,9 +5,26 @@ import { createHash } from "node:crypto";
 import { root, runtime } from "../frontend/mode.mjs";
 import { verify } from "../frontend/single-file.js";
 
-const [command = "default", ...extra] = process.argv.slice(2);
-const usage =
-  "run.ps1 / bash run.sh [default|build|start|dev|test|help]\nAPP_MODE=server (FastAPI) | standalone (HTML)\nSTANDALONE_STORAGE=file | indexeddb";
+const usage = `Usage: .\\run.ps1 [command] [options]
+       bash run.sh [command] [options]
+
+Commands:
+  help       Show this help (default with no arguments, also -h or --help)
+  default    Build and start FastAPI, or build and verify offline HTML
+  build      Build server assets or dist/standalone/index.html
+  start      Reuse a build to start FastAPI or verify and print the HTML path
+  dev        Run Vite with FastAPI (server) or Vite alone (standalone)
+  test       Run frontend tests and backend or offline browser checks
+
+Options (before or after the command, override environment and .env):
+  APP_MODE=server              Use FastAPI and SQLite (default mode)
+  APP_MODE=standalone          Use offline HTML without Python
+  STANDALONE_STORAGE=file      Save to .mmlproj files (standalone default)
+  STANDALONE_STORAGE=indexeddb Use browser storage in standalone mode
+
+Examples:
+  .\\run.ps1 default APP_MODE=server
+  bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file`;
 const win = process.platform === "win32";
 const front = resolve(root, "frontend"),
   back = resolve(root, "backend");
@@ -51,13 +68,28 @@ function python() {
   return py;
 }
 async function main() {
+  const argv = process.argv.slice(2);
+  const args = [];
+  const overrides = {};
+  for (const arg of argv) {
+    const option = arg.match(/^(APP_MODE|STANDALONE_STORAGE)=(.*)$/);
+    if (!option) {
+      args.push(arg);
+      continue;
+    }
+    const [, key, value] = option;
+    if (Object.hasOwn(overrides, key)) throw Error(`Specify ${key} only once`);
+    overrides[key] = value;
+  }
+  const [command = "help", ...extra] = args;
+  if (extra.length) throw Error(usage);
   if (["help", "--help", "-h"].includes(command)) return console.log(usage);
-  if (
-    extra.length ||
-    !["default", "build", "start", "dev", "test"].includes(command)
-  )
+  if (!["default", "build", "start", "dev", "test"].includes(command))
     throw Error(usage);
+  Object.assign(process.env, overrides);
   const cfg = runtime();
+  if (!cfg.standalone && Object.hasOwn(overrides, "STANDALONE_STORAGE"))
+    throw Error("STANDALONE_STORAGE requires APP_MODE=standalone");
   const page = resolve(cfg.outDir, "index.html");
   const vite = resolve(front, "node_modules/vite/bin/vite.js");
   if (command !== "start" && !existsSync(resolve(front, "package-lock.json")))
