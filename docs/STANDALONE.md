@@ -11,7 +11,7 @@ APP_MODE=standalone
 STANDALONE_STORAGE=file
 ```
 
-运行 `.\run.ps1` 或 `bash run.sh`。首次构建需要 Node.js 22.13+ 和 npm，依赖安装可能联网。脚本打印 `dist/standalone/index.html` 的绝对路径后退出。只复制这个文件即可移动应用。改变存储策略后需重新构建并重新打开，两个离线策略共用同一输出路径。
+运行 `.\run.ps1 build` 或 `bash run.sh build`。首次构建需要 Node.js 22.13+ 和 npm，依赖安装可能联网。脚本打印 `dist/standalone/index.html` 的绝对路径后退出。只复制这个文件即可移动应用。改变存储策略后需重新构建并重新打开，两个离线策略共用同一输出路径。
 
 ## 第一次使用
 
