@@ -1,0 +1,4 @@
+shared/projects/** -text
+frontend/** text=auto eol=lf
+scripts/*.mjs text eol=lf
+run.sh text eol=lf

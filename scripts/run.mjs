@@ -15,15 +15,26 @@ Commands:
   start      Reuse a build to start FastAPI or verify and print the HTML path
   dev        Run Vite with FastAPI (server) or Vite alone (standalone)
   test       Run frontend tests and backend or offline browser checks
+  package [server|standalone] Build native archive or HTML in packages/<mode>/ (default APP_MODE)
+  release    Test both modes, build, smoke and verify release/v<version>/ for this host
+  release --all <matrix-dir> Verify and combine win32/ and linux/ CI artifacts
+  clean      Remove recorded builds and packages only
+  clean --all Also remove verified release/v<version>/ archives
 
 Options (before or after the command, override environment and .env):
   APP_MODE=server              Use FastAPI and SQLite (default mode)
   APP_MODE=standalone          Use offline HTML without Python
-  STANDALONE_STORAGE=file      Save to .mmlproj files (standalone default)
+  STANDALONE_STORAGE=file      Directory / .mmlpack (standalone default)
   STANDALONE_STORAGE=indexeddb Use browser storage in standalone mode
+  MML_CONFIG_PATH=path         Server YAML (default bundled config, 127.0.0.1:5000)
+  VITE_API_BASE_URL=url        Public API origin (default same origin)
+  Server build: backend/src/app/static/index.html
+  Standalone build: dist/standalone/index.html
 
 Examples:
   .\\run.ps1 default APP_MODE=server
+  .\\run.ps1 package server
+  bash run.sh release --all ./matrix
   bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file`;
 const win = process.platform === "win32";
 const front = resolve(root, "frontend"),
@@ -72,7 +83,9 @@ async function main() {
   const args = [];
   const overrides = {};
   for (const arg of argv) {
-    const option = arg.match(/^(APP_MODE|STANDALONE_STORAGE)=(.*)$/);
+    const option = arg.match(
+      /^(APP_MODE|STANDALONE_STORAGE|MML_CONFIG_PATH|VITE_API_BASE_URL)=(.*)$/,
+    );
     if (!option) {
       args.push(arg);
       continue;
@@ -82,6 +95,36 @@ async function main() {
     overrides[key] = value;
   }
   const [command = "help", ...extra] = args;
+  if (
+    command === "clean" &&
+    (!extra.length || (extra.length === 1 && extra[0] === "--all"))
+  )
+    return (await import("./release.mjs")).clean(!!extra.length);
+  if (command === "package" || command === "release") {
+    Object.assign(process.env, overrides);
+    let target, matrix;
+    if (command === "package") {
+      if (extra.length > 1) throw Error(usage);
+      if (extra.length) process.env.APP_MODE = extra[0];
+      target = runtime().standalone ? "standalone" : "server";
+      if (target === "server" && overrides.STANDALONE_STORAGE !== undefined)
+        throw Error("STANDALONE_STORAGE requires APP_MODE=standalone");
+    } else if (extra.length) {
+      if (extra[0] !== "--all" || extra.length > 2) throw Error(usage);
+      matrix = extra[1] || process.env.MML_MATRIX_DIR;
+      if (!matrix)
+        throw Error(
+          "Missing windows-x64 and linux-x64. Run the manual Offline release CI workflow or supply --all <matrix-dir>.",
+        );
+    }
+    return (await import("./release.mjs")).release({
+      command,
+      target,
+      matrix,
+      run,
+      python,
+    });
+  }
   if (extra.length) throw Error(usage);
   if (["help", "--help", "-h"].includes(command)) return console.log(usage);
   if (!["default", "build", "start", "dev", "test"].includes(command))
@@ -135,7 +178,10 @@ async function main() {
     process.once("SIGTERM", stop);
     return;
   }
-  if (command !== "start") run(front, process.execPath, vite, "build");
+  if (command !== "start") {
+    run(front, process.execPath, vite, "build");
+    (await import("./release.mjs")).recordBuild(cfg.outDir);
+  }
   if (!existsSync(page)) throw Error("Run build first");
   if (cfg.standalone) {
     verify(readFileSync(page, "utf8"), cfg.storage);

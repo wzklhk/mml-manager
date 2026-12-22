@@ -13,20 +13,22 @@
 
 from copy import deepcopy
 import os
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
 import yaml
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
-PROJECT_ROOT = Path(__file__).resolve().parents[4]
+FROZEN = getattr(sys, "frozen", False)
+PROJECT_ROOT = Path.home() / ".mml-manager" if FROZEN else Path(__file__).resolve().parents[4]
 
 # ---- 默认配置 ----
 DEFAULTS: Dict[str, Any] = {
     "server": {
-        "host": "0.0.0.0",
+        "host": "127.0.0.1",
         "port": 5000,
-        "debug": True,
+        "debug": False,
     },
     "database": {
         "path": str(PROJECT_ROOT / "data" / "mml_config.db"),
@@ -54,6 +56,18 @@ def _find_config() -> Path | None:
 
     # 2. 当前目录（与 app.py 同级）
     local_path = PACKAGE_DIR / "resources" / "config.yaml"
+    if FROZEN:
+        home = Path(os.getenv("MML_DATA_DIR") or PROJECT_ROOT).expanduser()
+        if not home.is_absolute():
+            raise ValueError("MML_DATA_DIR must be absolute")
+        home.mkdir(parents=True, exist_ok=True)
+        config = home / "config.yaml"
+        if not config.exists():
+            defaults = yaml.safe_load(local_path.read_text(encoding="utf-8"))
+            defaults["database"]["path"] = "data/mml_config.db"
+            with config.open("x", encoding="utf-8") as out:
+                yaml.safe_dump(defaults, out)
+        return config
     if local_path.is_file():
         return local_path
 

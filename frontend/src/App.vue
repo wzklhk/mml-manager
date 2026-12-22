@@ -23,7 +23,13 @@ if (project)
   watchEffect(() => {
     if (project.state.fallback || project.state.failed)
       ElMessage.error({
-        message: t(project.state.failed ? "project.failed" : "project.unavailable"),
+        message: t(
+          project.state.server
+            ? "project.serverFailed"
+            : project.state.failed
+              ? "project.failed"
+              : "project.unavailable",
+        ),
         duration: 0,
         showClose: true,
       });

@@ -1,0 +1,16 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { createSession } from "../src/local/session.js";
+import assert from "node:assert/strict";
+const [source, dest, operation] = process.argv.slice(2);
+const { execute } = createSession();
+await execute("open", new File([readFileSync(source)], "input.mmlproj"));
+const db = JSON.parse(await (await execute("backup")).text());
+const expected = JSON.parse(readFileSync(new URL("../../shared/projects/v1.mmlproj", import.meta.url)));
+if (operation === "check") expected.snapshots[0].name = "Server";
+const { project, resources, ...data } = db;
+if (operation === "edit") assert.equal(resources[0].id, "demo");
+for (const s of data.snapshots) for (const t of Object.values(s.tables)) delete t.table_id;
+assert.deepEqual(data, expected);
+if (operation === "edit") await execute("renameSnapshot", { id: "a", name: "Worker" });
+const { blob } = await execute("saveProject", {});
+writeFileSync(dest, new Uint8Array(await blob.arrayBuffer()));

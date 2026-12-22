@@ -12,6 +12,8 @@ const state = reactive({
   fallback: false,
   failed: false,
   name: "",
+  recent: [],
+  local: false,
 });
 function startWorker() {
   try {
@@ -24,8 +26,8 @@ function startWorker() {
 const engine = startWorker();
 const pending = new Map();
 let sequence = 0,
-  version = 0,
-  handle;
+  directory,
+  switching = false;
 engine.onmessage = ({ data: { id, result, error, errors } }) => {
   const task = pending.get(id);
   pending.delete(id);
@@ -55,12 +57,25 @@ async function call(action, input) {
     state.busy--;
   }
 }
+const pageKey = location.href.split(/[?#]/)[0];
+try {
+  const preference = localStorage.getItem(pageKey + ":storage");
+  if (preference) state.indexed = preference === "indexeddb";
+} catch {
+  /* Private browsing may disable preferences. */
+}
 const ready = state.indexed
-  ? call("initialize", location.href.split(/[?#]/)[0]).catch(() => {
-      state.indexed = false;
-      state.fallback = true;
-    })
-  : Promise.resolve();
+  ? call("initialize", pageKey)
+      .then(sync)
+      .catch(() => {
+        state.indexed = false;
+        state.fallback = true;
+      })
+  : call("info")
+      .then(sync)
+      .catch(() => {
+        state.failed = true;
+      });
 window.addEventListener("beforeunload", (event) => {
   if (state.dirty || state.busy) {
     event.preventDefault();
@@ -72,14 +87,18 @@ export const adapter = Object.fromEntries(
     action,
     async (input) => {
       await ready;
+      if (switching) throw Error("Project changing");
+      const generation = state.generation;
       // Vue proxies cannot be cloned by postMessage. Preserve File instances on file operations.
       const payload =
         input == null || action === "importFiles" || action === "importModel"
           ? input
           : JSON.parse(JSON.stringify(input));
       const result = await call(action, payload);
+      if (generation !== state.generation) throw Error("Project changed");
       if (writes.includes(action)) {
-        version++;
+        state.local = true;
+        state.exported = false;
         state.dirty = !state.indexed;
       }
       return result;
@@ -87,65 +106,91 @@ export const adapter = Object.fromEntries(
   ]),
 );
 
-const picker = { types: [{ description: "MML project", accept: { "application/json": [".mmlproj"] } }] };
-async function replace(file, nextHandle) {
-  await call(file ? "open" : "reset", file);
-  handle = state.indexed ? undefined : nextHandle;
-  state.name = file?.name || "";
-  state.dirty = false;
-  state.generation++;
-}
-async function save(as) {
-  let target = as || state.indexed ? undefined : handle;
-  const filename = state.name || "workspace.mmlproj";
-  try {
-    if (!target && window.showSaveFilePicker)
-      target = await window.showSaveFilePicker({ ...picker, suggestedName: filename });
-  } catch (error) {
-    if (error.name === "AbortError") return;
-  }
-  const revision = version;
-  const blob = await call("backup");
-  if (target) {
+function sync(info) {
+  const { blob, ...metadata } = info;
+  Object.assign(state, { revision: null, catalogSha256: null }, metadata);
+  state.dirty = !state.indexed && !!state.local;
+  state.exported = false;
+  if (!state.indexed) {
     try {
-      const stream = await target.createWritable();
-      await stream.write(blob);
-      await stream.close();
-      if (!state.indexed) {
-        handle = target;
-        state.name = target.name;
-      }
-    } catch (error) {
-      if (error.name === "AbortError") throw error;
-      target = undefined;
+      state.recent = JSON.parse(localStorage.getItem(pageKey + ":recent") || "[]");
+    } catch {
+      state.recent = [];
     }
   }
-  if (!target) {
-    download(blob, filename);
-    handle = undefined;
+}
+function remember() {
+  if (state.indexed) return;
+  const { projectId, name } = state;
+  state.recent = [{ projectId, name }, ...state.recent.filter((x) => x.projectId !== projectId)].slice(0, 10);
+  try {
+    localStorage.setItem(pageKey + ":recent", JSON.stringify(state.recent));
+  } catch {
+    /* optional */
   }
-  if (revision === version) state.dirty = false;
-  return target ? "saved" : "downloaded";
+}
+async function replace(action, input, target) {
+  await ready;
+  switching = true;
+  try {
+    sync(await call(action, input));
+    directory = target;
+    if (action !== "reset") remember();
+    else state.dirty = false;
+    state.generation++;
+  } finally {
+    switching = false;
+  }
+}
+async function save(options = {}) {
+  if (options.root?.requestPermission && (await options.root.requestPermission({ mode: "readwrite" })) !== "granted")
+    throw new DOMException("Permission denied", "NotAllowedError");
+  const info = await call("saveProject", options);
+  sync(info);
+  if (options.root) directory = { root: options.root, filename: options.filename || "project.mmlproj" };
+  else if (options.as) directory = undefined;
+  remember();
+  if (info.blob) {
+    download(info.blob, "project.mmlpack");
+    state.exported = true;
+    return "downloaded";
+  }
+  return "saved";
 }
 export const workspace = {
   state,
-  save,
-  open: replace,
-  reset: () => replace(),
-  async pick() {
-    if (!window.showOpenFilePicker) return false;
-    try {
-      const [target] = await window.showOpenFilePicker(picker);
-      await replace(await target.getFile(), target);
-      return true;
-    } catch (e) {
-      if (e.name === "SecurityError" || e.name === "NotAllowedError") return false;
-      throw e;
+  save: (as, name) => save(as ? { as, name } : directory),
+  exportPack: () => save(),
+  open: (file, reload = false) => replace("open", { file, reload }),
+  reset: (name) => replace("reset", name),
+  recent: (id) => replace("recent", id),
+  async folder(select, writing = false, attempt) {
+    const root = await window.showDirectoryPicker({ mode: writing ? "readwrite" : "read" });
+    const names = [];
+    for await (const item of root.values())
+      if (item.kind === "file" && /\.mmlproj$/i.test(item.name)) names.push(item.name);
+    if (writing) {
+      if (names.length) throw Error("Use an empty directory / 请另选空目录");
+      return save({ root });
     }
+    if (!names.length) throw Error("Missing .mmlproj");
+    const filename = names.length === 1 ? names[0] : await select(names);
+    await attempt((reload) => replace("open", { root, filename, reload }, { root, filename }));
   },
-  async fileMode() {
-    await call("fileMode");
-    state.indexed = false;
-    state.dirty = true;
+  async mode() {
+    if (state.indexed) {
+      await call("fileMode");
+      state.indexed = false;
+      state.dirty = true;
+    } else {
+      const info = await call("indexedMode", pageKey);
+      state.indexed = true;
+      sync(info);
+    }
+    try {
+      localStorage.setItem(pageKey + ":storage", state.indexed ? "indexeddb" : "file");
+    } catch {
+      /* preference only */
+    }
   },
 };

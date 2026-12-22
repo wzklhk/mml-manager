@@ -3,6 +3,7 @@
 """MML 配置管理 Web 服务的 FastAPI 入口。"""
 
 from contextlib import asynccontextmanager
+import asyncio
 from pathlib import Path
 
 import uvicorn
@@ -13,20 +14,23 @@ from fastapi.staticfiles import StaticFiles
 
 from .api.routes import api
 from .api.model_routes import model_api
-from .core.config import load_config
-from .migrations import run_migrations
-from .repositories.sqlite import init_snapshot_schema
+from .core.config import load_config, FROZEN
+from .api.project_routes import projects
+from .services.projects import Projects
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 frontend = APIRouter()
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     load_config()
-    init_snapshot_schema()
-    run_migrations()
-    yield
+    application.state.lock = asyncio.Lock()
+    application.state.projects = Projects()
+    try:
+        yield
+    finally:
+        application.state.projects.close()
 
 
 def create_app() -> FastAPI:
@@ -41,6 +45,21 @@ def create_app() -> FastAPI:
     )
     application.include_router(api)
     application.include_router(model_api)
+    application.include_router(projects)
+
+    @application.middleware("http")
+    async def isolate(request, call_next):
+        if not request.url.path.startswith("/api/") or not hasattr(application.state, "lock"):
+            return await call_next(request)
+        async with application.state.lock:
+            expected = request.headers.get("x-mml-session")
+            manager = application.state.projects
+            if expected and expected != manager.session:
+                return JSONResponse({"error": "Project changed. Refresh before editing."}, status_code=409)
+            response = await call_next(request)
+            response.headers["X-MML-Session"] = manager.session
+            return response
+
     application.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
     # The SPA catch-all must be registered last or it will return index.html for
     # JavaScript and CSS requests that belong to the static mount.
@@ -74,10 +93,11 @@ def run() -> None:
     """Run the development server using repository configuration."""
     settings = load_config()
     uvicorn.run(
-        "app.main:app",
+        app if FROZEN else "app.main:app",
         host=settings["server"]["host"],
         port=settings["server"]["port"],
-        reload=settings["server"]["debug"],
+        reload=False if FROZEN else settings["server"]["debug"],
+        access_log=False,
     )
 
 

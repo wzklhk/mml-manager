@@ -1,3 +1,4 @@
+import { readProject } from "../src/local/archive.js";
 import { chromium } from "playwright-core";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,7 +9,9 @@ import { root, runtime } from "../mode.mjs";
 const { storage, outDir } = runtime();
 const indexed = storage === "indexeddb";
 const port = Number(process.argv[2]);
-const url = port ? "http://127.0.0.1:" + port + "/" : pathToFileURL(resolve(outDir, "index.html")).href;
+const url = port
+  ? "http://127.0.0.1:" + port + "/"
+  : pathToFileURL(process.env.MML_TEST_HTML || resolve(outDir, "index.html")).href;
 const fixture = resolve(root, "backend/tests/fixtures/test_sample.mml");
 const example = (name) => resolve(root, "backend/examples/test_ne_" + name);
 const executablePath =
@@ -27,7 +30,7 @@ try {
     window.showSaveFilePicker = window.showOpenFilePicker = undefined;
   });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(12000);
   const errors = [],
     requests = [];
   page.on("pageerror", (e) => {
@@ -57,6 +60,33 @@ try {
   };
   await go("configurations");
   if (!port) await el(".project-menu").waitFor();
+  if (!port && indexed) {
+    // Seed the actual v1 record shape used by earlier standalone builds.
+    await page.evaluate(
+      async (data) => {
+        await new Promise((resolve, reject) => {
+          const req = indexedDB.open("mml-manager", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("projects");
+          req.onsuccess = () => {
+            const tx = req.result.transaction("projects", "readwrite");
+            tx.objectStore("projects").put({ revision: "legacy", data }, location.href.split("#")[0]);
+            tx.oncomplete = () => {
+              req.result.close();
+              resolve();
+            };
+            tx.onabort = reject;
+          };
+        });
+      },
+      JSON.parse(readFileSync(resolve(root, "shared/projects/v1.mmlproj"))),
+    );
+    await page.reload();
+    await el(".configuration-name-link").filter({ hasText: "甲" }).first().waitFor();
+    await menu("Close project");
+    await el(".el-message-box .el-button--primary").click();
+    await el(".configuration-name-link").first().waitFor({ state: "detached" });
+    console.log("PASS old IndexedDB working copy");
+  }
   const upload = el(".configuration-heading-actions input[type=file]");
   if (!port) {
     await upload.setInputFiles([
@@ -126,7 +156,13 @@ try {
   assert.equal(await el(".relation-row").count(), 5);
   console.log("PASS export / model / analysis");
   if (port) {
-    assert.equal(await el(".project-menu").count(), 0);
+    await menu("Save");
+    await el(".project-menu").filter({ hasText: "Saved to project" }).waitFor();
+    const exported = page.waitForEvent("download");
+    await menu("Export backup");
+    const packed = await readProject(new File([readFileSync(await (await exported).path())], "test.mmlpack"));
+    assert.equal(packed.snapshots.length, 2);
+    assert.equal(packed.models[0].status, "ACTIVE");
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log("PASS server / FastAPI / SQLite");
@@ -141,7 +177,7 @@ try {
     const save = page.waitForEvent("download");
     await menu(indexed ? "Export backup" : "Save");
     const backup = readFileSync(await (await save).path());
-    const data = JSON.parse(backup);
+    const data = await readProject(new File([backup], "test.mmlpack"));
     assert.equal(data.snapshots.length, 2);
     assert.equal(data.models[0].status, "ACTIVE");
     assert.ok(backup.includes("Edited"));
@@ -151,18 +187,70 @@ try {
     if (indexed) {
       await el(".configuration-name-link").first().waitFor();
       assert.equal(await el(".configuration-name-link").count(), 2);
-      await menu("Clear local data");
+      await menu("Close project");
       await el(".el-message-box .el-button--primary").click();
       await el(".configuration-name-link").first().waitFor({ state: "detached" });
     }
     const chooser = page.waitForEvent("filechooser");
     await menu(indexed ? "Restore backup" : "Open workspace");
     if (indexed) await el(".el-message-box .el-button--primary").click();
-    await (await chooser).setFiles({ name: "test.mmlproj", mimeType: "application/json", buffer: backup });
+    await (await chooser).setFiles({ name: "test.mmlpack", mimeType: "application/zip", buffer: backup });
+    if (indexed)
+      await el(".el-message-box").filter({ hasText: "Discard newer" }).locator(".el-button--primary").click();
     await el(".configuration-name-link").first().waitFor();
     const again = page.waitForEvent("download");
     await menu(indexed ? "Export backup" : "Save");
-    assert.deepEqual(JSON.parse(readFileSync(await (await again).path())), data);
+    const restored = await readProject(new File([readFileSync(await (await again).path())], "again.mmlpack"));
+    assert.equal(restored.project.projectId, data.project.projectId);
+    delete restored.project;
+    delete data.project;
+    assert.deepEqual(restored, data);
+    if (!indexed) {
+      await page.evaluate(() => {
+        window.showDirectoryPicker = () => {
+          throw new DOMException("denied", "NotAllowedError");
+        };
+        document.addEventListener("dragover", (e) => e.preventDefault());
+        document.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          const dir = await e.dataTransfer.items[0].getAsFileSystemHandle();
+          window.showDirectoryPicker = () => dir;
+          window.directoryReady = dir.kind === "directory";
+        });
+      });
+      await menu("Open project directory");
+      await page.getByText(/Directory unavailable/).waitFor();
+      await menu("Close project");
+      await el(".configuration-name-link").first().waitFor({ state: "detached" });
+      const cdp = await ctx.newCDPSession(page);
+      for (const type of ["dragEnter", "dragOver", "drop"])
+        await cdp.send("Input.dispatchDragEvent", {
+          type,
+          x: 10,
+          y: 10,
+          data: { items: [], files: [resolve(root, "shared/projects/Demo")], dragOperationsMask: 1 },
+        });
+      await page.waitForFunction(() => window.directoryReady);
+      await menu("Open project directory");
+      await el(".configuration-name-link").first().waitFor();
+      const stale = await ctx.newPage();
+      await stale.goto(url + "#/mml/configurations");
+      await stale.locator(".project-menu").waitFor();
+      await menu("Switch to IndexedDB");
+      await el(".el-message-box .el-button--primary").click();
+      await el(".project-menu").filter({ hasText: "Saved to project" }).waitFor();
+      await stale.locator(".project-menu").click();
+      await stale.getByRole("menuitem", { name: "Switch to IndexedDB" }).click();
+      await stale.locator(".el-message-box .el-button--primary").click();
+      await stale.locator(".project-menu").filter({ hasText: "Saved locally" }).waitFor({ timeout: 6000 });
+      await upload.setInputFiles(fixture);
+      await page
+        .getByText(/Storage conflict/)
+        .first()
+        .waitFor();
+      await stale.close();
+      console.log("PASS authorized directory / runtime IndexedDB / stale tab");
+    }
     if (indexed) {
       await page.addInitScript(() => {
         const create = URL.createObjectURL.bind(URL);

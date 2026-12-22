@@ -1,0 +1,62 @@
+name: Offline release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: win32
+          - os: ubuntu-22.04
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Native build, tests, offline HTML and extracted server smoke
+        run: node scripts/run.mjs release
+      - name: Read version
+        shell: bash
+        run: node -p "'VERSION='+require('./frontend/package.json').version" >> "$GITHUB_ENV"
+      - name: Check default port and first launch
+        shell: bash
+        run: python scripts/check_install.py release/v"$VERSION"/*-x64.*
+      - name: Additional Linux measurements
+        if: runner.os == 'Linux'
+        run: |
+          ldd --version
+          backend/.venv/bin/python backend/tests/project_benchmark.py 1000
+          backend/.venv/bin/python backend/tests/project_benchmark.py 100000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: release/v${{ env.VERSION }}/
+          if-no-files-found: error
+  assemble:
+    runs-on: ubuntu-22.04
+    needs: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: matrix
+      - name: Verify same commit and version
+        run: bash run.sh release --all ./matrix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mml-manager-offline
+          path: release/v*/*
+          if-no-files-found: error
