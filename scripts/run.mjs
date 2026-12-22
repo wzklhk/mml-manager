@@ -4,82 +4,114 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { root, runtime } from "../frontend/mode.mjs";
 import { verify } from "../frontend/single-file.js";
+import { checkVersion, readVersion, runVersionCli } from "./version.mjs";
+import { buildApp, ensureFrontendDeps } from "./build.mjs";
+import { clean, release } from "./release.mjs";
 
 const usage = `Usage: .\\run.ps1 [command] [options]
        bash run.sh [command] [options]
 
 Commands:
-  help       Show this help (default with no arguments, also -h or --help)
-  default    Build and start FastAPI, or build and verify offline HTML
-  build      Build server assets or dist/standalone/index.html
-  start      Reuse a build to start FastAPI or verify and print the HTML path
-  dev        Run Vite with FastAPI (server) or Vite alone (standalone)
-  test       Run frontend tests and backend or offline browser checks
-  package [server|standalone] Build native archive or HTML in packages/<mode>/ (default APP_MODE)
-  release    Test both modes, build, smoke and verify release/v<version>/ for this host
-  release --all <matrix-dir> Verify and combine win32/ and linux/ CI artifacts
-  clean      Remove recorded builds and packages only
-  clean --all Also remove verified release/v<version>/ archives
+  help                           Show this help (default with no arguments, also -h or --help)
+  dev                            Run Vite with FastAPI (server) or Vite alone (standalone)
+  build                          Verify version consistency and build server assets or standalone HTML
+  start                          Reuse existing build to start FastAPI or verify and print HTML path
+  default                        Build and start FastAPI, or build and verify standalone HTML
+  test                           Run frontend unit tests and backend pytest/contracts or browser checks
+  package [standalone|server|all] Build archive(s) in packages/<mode>/ (default APP_MODE)
+  release                        Test, build, smoke-check and archive current platform release
+  release --all [matrix-dir]     Verify and assemble full cross-platform release with SHA256SUMS
+  version [subcommand]           Manage SemVer (check, set <ver>, next <type>, stable)
+  clean                          Remove recorded build caches and managed packages/ only
+  clean --all                    Remove build caches, packages/ and ONLY current VERSION release archive
 
 Options (before or after the command, override environment and .env):
-  APP_MODE=server              Use FastAPI and SQLite (default mode)
-  APP_MODE=standalone          Use offline HTML without Python
-  STANDALONE_STORAGE=file      Directory / .mmlpack (standalone default)
-  STANDALONE_STORAGE=indexeddb Use browser storage in standalone mode
-  MML_CONFIG_PATH=path         Server YAML (default bundled config, 127.0.0.1:5000)
-  VITE_API_BASE_URL=url        Public API origin (default same origin)
-  Server build: backend/src/app/static/index.html
-  Standalone build: dist/standalone/index.html
+  APP_MODE=server                Use FastAPI and SQLite (default mode)
+  APP_MODE=standalone            Use offline HTML without Python
+  STANDALONE_STORAGE=file        Directory / .mmlpack (standalone default)
+  STANDALONE_STORAGE=indexeddb   Use browser storage in standalone mode
+  MML_CONFIG_PATH=path           Server YAML (default bundled config, 127.0.0.1:5000)
+  VITE_API_BASE_URL=url          Public API origin (default same origin)
 
 Examples:
+  .\\run.ps1 version check
   .\\run.ps1 default APP_MODE=server
-  .\\run.ps1 package server
+  .\\run.ps1 package all
   bash run.sh release --all ./matrix
   bash run.sh build APP_MODE=standalone STANDALONE_STORAGE=file`;
+
 const win = process.platform === "win32";
-const front = resolve(root, "frontend"),
-  back = resolve(root, "backend");
+const front = resolve(root, "frontend");
+const back = resolve(root, "backend");
+
 function run(cwd, cmd, ...args) {
   const result = spawnSync(cmd, args, { cwd, stdio: "inherit" });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw Error(cmd + " failed (" + result.status + ")");
+  if (result.status !== 0) throw Error(`${cmd} failed (${result.status})`);
 }
-// npm records the actually installed, platform-specific subset. Ignore lockfile whitespace.
-function frontendReady() {
-  const installed = resolve(front, "node_modules/.package-lock.json");
-  if (!existsSync(installed)) return false;
-  const wanted = JSON.parse(
-    readFileSync(resolve(front, "package-lock.json"), "utf8"),
-  ).packages;
-  const actual = JSON.parse(readFileSync(installed, "utf8")).packages;
-  return Object.entries(wanted).every(([path, pkg]) => {
-    if (!path || (pkg.optional && !actual[path])) return true;
-    return (
-      actual[path]?.version === pkg.version &&
-      actual[path]?.integrity === pkg.integrity &&
-      existsSync(resolve(front, path, "package.json"))
-    );
-  });
-}
+
 function python() {
   const py = resolve(
     back,
     win ? ".venv/Scripts/python.exe" : ".venv/bin/python",
   );
-  if (!existsSync(py))
+  if (!existsSync(py)) {
     run(back, win ? "python" : "python3", "-m", "venv", ".venv");
+  }
   const stamp = resolve(back, ".venv/.mml-deps");
-  const hash = createHash("sha256")
-    .update(readFileSync(resolve(back, "pyproject.toml")))
+  const rawToml = readFileSync(resolve(back, "pyproject.toml"), "utf8");
+  const fullHash = createHash("sha256").update(rawToml).digest("hex");
+  const depsHash = createHash("sha256")
+    .update(rawToml.replace(/^version\s*=\s*"[^"]*"\s*$/m, 'version = "0.0.0"'))
     .digest("hex");
-  if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== hash) {
-    run(back, py, "-m", "pip", "install", "-e", ".[test]");
-    writeFileSync(stamp, hash);
+  let saved = null;
+  if (existsSync(stamp)) {
+    const rawStamp = readFileSync(stamp, "utf8").trim();
+    saved = rawStamp.startsWith("{")
+      ? JSON.parse(rawStamp)
+      : { full: rawStamp, deps: null };
+  }
+  if (!saved || saved.full !== fullHash) {
+    const probe = spawnSync(
+      py,
+      [
+        "-c",
+        "import fastapi, httpx, lxml, openpyxl, pandas, multipart, yaml, uvicorn, xlrd, pytest, setuptools",
+      ],
+      { cwd: back, stdio: "ignore" },
+    );
+    const onlyVersionChanged =
+      probe.status === 0 && (saved?.deps === depsHash || saved?.deps === null);
+    if (onlyVersionChanged) {
+      run(
+        back,
+        py,
+        "-m",
+        "pip",
+        "install",
+        "--no-build-isolation",
+        "--no-deps",
+        "-e",
+        ".",
+      );
+    } else {
+      run(back, py, "-m", "pip", "install", "-e", ".[test]");
+    }
+    writeFileSync(
+      stamp,
+      JSON.stringify({ full: fullHash, deps: depsHash }) + "\n",
+    );
   }
   return py;
 }
+
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv[0] === "version") {
+    runVersionCli(argv.slice(1), root);
+    return;
+  }
+
   const args = [];
   const overrides = {};
   for (const arg of argv) {
@@ -94,61 +126,101 @@ async function main() {
     if (Object.hasOwn(overrides, key)) throw Error(`Specify ${key} only once`);
     overrides[key] = value;
   }
+
   const [command = "help", ...extra] = args;
-  if (
-    command === "clean" &&
-    (!extra.length || (extra.length === 1 && extra[0] === "--all"))
-  )
-    return (await import("./release.mjs")).clean(!!extra.length);
+
+  if (["help", "--help", "-h"].includes(command)) {
+    if (extra.length) throw Error(usage);
+    console.log(usage);
+    return;
+  }
+
+  if (command === "version") {
+    runVersionCli(extra, root);
+    return;
+  }
+
+  if (command === "clean") {
+    if (extra.length > 1 || (extra.length === 1 && extra[0] !== "--all")) {
+      throw Error(usage);
+    }
+    clean(extra.length === 1, root);
+    return;
+  }
+
   if (command === "package" || command === "release") {
     Object.assign(process.env, overrides);
-    let target, matrix;
     if (command === "package") {
       if (extra.length > 1) throw Error(usage);
-      if (extra.length) process.env.APP_MODE = extra[0];
-      target = runtime().standalone ? "standalone" : "server";
-      if (target === "server" && overrides.STANDALONE_STORAGE !== undefined)
+      let target;
+      if (extra.length === 1) {
+        if (!["standalone", "server", "all"].includes(extra[0])) {
+          throw Error(usage);
+        }
+        target = extra[0];
+        if (target !== "all") process.env.APP_MODE = target;
+      } else {
+        target = runtime().standalone ? "standalone" : "server";
+      }
+      if (target === "server" && overrides.STANDALONE_STORAGE !== undefined) {
         throw Error("STANDALONE_STORAGE requires APP_MODE=standalone");
-    } else if (extra.length) {
-      if (extra[0] !== "--all" || extra.length > 2) throw Error(usage);
-      matrix = extra[1] || process.env.MML_MATRIX_DIR;
-      if (!matrix)
-        throw Error(
-          "Missing windows-x64 and linux-x64. Run the manual Offline release CI workflow or supply --all <matrix-dir>.",
-        );
+      }
+      release({ command, target, run, python, baseRoot: root });
+      return;
     }
-    return (await import("./release.mjs")).release({
+
+    // release or release --all [matrix-dir]
+    let allPlatforms = false;
+    let matrix;
+    if (extra.length > 0) {
+      if (extra[0] !== "--all" || extra.length > 2) throw Error(usage);
+      allPlatforms = true;
+      matrix = extra[1] || process.env.MML_MATRIX_DIR;
+    }
+    release({
       command,
-      target,
+      allPlatforms,
       matrix,
       run,
       python,
+      baseRoot: root,
     });
+    return;
   }
+
   if (extra.length) throw Error(usage);
-  if (["help", "--help", "-h"].includes(command)) return console.log(usage);
-  if (!["default", "build", "start", "dev", "test"].includes(command))
+  if (!["default", "build", "start", "dev", "test"].includes(command)) {
     throw Error(usage);
+  }
+
   Object.assign(process.env, overrides);
   const cfg = runtime();
-  if (!cfg.standalone && Object.hasOwn(overrides, "STANDALONE_STORAGE"))
+  if (!cfg.standalone && Object.hasOwn(overrides, "STANDALONE_STORAGE")) {
     throw Error("STANDALONE_STORAGE requires APP_MODE=standalone");
-  const page = resolve(cfg.outDir, "index.html");
-  const vite = resolve(front, "node_modules/vite/bin/vite.js");
-  if (command !== "start" && !existsSync(resolve(front, "package-lock.json")))
-    throw Error("Prebuilt deployment: use run.sh start");
-  if (command !== "start" && (!existsSync(vite) || !frontendReady())) {
-    if (win)
-      run(
-        front,
-        "cmd.exe",
-        "/d",
-        "/c",
-        "npm ci --include=dev --no-fund --no-audit",
-      );
-    else run(front, "npm", "ci", "--include=dev", "--no-fund", "--no-audit");
   }
   if (cfg.yaml) process.env.MML_CONFIG_PATH = cfg.yaml;
+
+  if (command === "start") {
+    const page = resolve(cfg.outDir, "index.html");
+    if (!existsSync(page)) throw Error("Run build first");
+    if (cfg.standalone) {
+      const expectedVer = existsSync(resolve(root, "VERSION"))
+        ? readVersion(root)
+        : undefined;
+      verify(readFileSync(page, "utf8"), cfg.storage, expectedVer);
+      console.log(page);
+    } else {
+      run(back, python(), "-m", "app.main");
+    }
+    return;
+  }
+
+  // Commands from source require version consistency check and frontend deps
+  checkVersion(root);
+  const vite = ensureFrontendDeps(root, (cwd, cmd, cmdArgs) =>
+    run(cwd, cmd, ...cmdArgs),
+  );
+
   if (command === "test") {
     run(front, process.execPath, "--test", "tests/*.test.js");
     if (!cfg.standalone) {
@@ -157,9 +229,17 @@ async function main() {
       run(back, py, "tests/contract.py");
       return;
     }
+    const { page } = buildApp({ env: process.env, baseRoot: root });
+    console.log(page);
+    run(front, process.execPath, "tests/browser.mjs");
+    return;
   }
+
   if (command === "dev") {
-    if (cfg.standalone) return run(front, process.execPath, vite);
+    if (cfg.standalone) {
+      run(front, process.execPath, vite);
+      return;
+    }
     const py = python();
     const children = [
       spawn(py, ["-m", "app.main"], { cwd: back, stdio: "inherit" }),
@@ -169,26 +249,26 @@ async function main() {
       children.forEach((child) => {
         if (child.exitCode === null) child.kill();
       });
-    for (const child of children)
+    for (const child of children) {
       child.once("exit", (code) => {
         if (code) process.exitCode = code;
         stop();
       });
+    }
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     return;
   }
-  if (command !== "start") {
-    run(front, process.execPath, vite, "build");
-    (await import("./release.mjs")).recordBuild(cfg.outDir);
-  }
-  if (!existsSync(page)) throw Error("Run build first");
+
+  // build or default
+  const { page } = buildApp({ env: process.env, baseRoot: root });
   if (cfg.standalone) {
-    verify(readFileSync(page, "utf8"), cfg.storage);
     console.log(page);
-    if (command === "test") run(front, process.execPath, "tests/browser.mjs");
-  } else if (command !== "build") run(back, python(), "-m", "app.main");
+  } else if (command === "default") {
+    run(back, python(), "-m", "app.main");
+  }
 }
+
 main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
