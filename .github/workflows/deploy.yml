@@ -3,27 +3,48 @@ name: 一键部署
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      target_env:
-        description: '部署环境'
-        type: choice
-        options:
-          - production
-          - staging
-        default: production
 
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   NODE_VERSION: '22'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
+  ci:
+    name: 版本校验 + CI 测试
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 校验受管模块版本一致性
+        run: node scripts/version.mjs check
+
+      - name: 安装 Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 执行前后端测试与跨语言契约校验
+        run: node scripts/run.mjs test APP_MODE=server
+
   build:
-    name: 构建前端 + 打包
+    name: 构建前端 + 制作部署包
+    needs: ci
     runs-on: ubuntu-latest
     outputs:
       artifact: mml-manager-${{ github.sha }}
@@ -39,47 +60,26 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: 安装前端依赖
-        run: npm ci
-        working-directory: frontend
-
-      - name: 构建前端
-        run: npm run build
-        working-directory: frontend
-        env:
-          NODE_ENV: production
-
-      - name: 安装 Python ${{ env.PYTHON_VERSION }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: 安装后端依赖
+      - name: 校验版本并构建 Server 前端产物
         run: |
-          python -m venv .venv
-          source .venv/bin/activate
-          python -m pip install --upgrade pip
-          python -m pip install -e .
-        working-directory: backend
+          node scripts/version.mjs check
+          node scripts/run.mjs build APP_MODE=server
 
-      - name: 打包部署包
+      - name: 打包部署包并扫描敏感文件
         run: |
           mkdir -p deploy
-          # 后端核心（包含前端构建产物）
+          cp VERSION deploy/VERSION
           cp -r backend deploy/backend
-          # 移除 venv 和 pycache
           rm -rf deploy/backend/.venv
           find deploy/backend -type d -name __pycache__ -prune -exec rm -rf {} +
-          # 启动脚本
           cp run.sh deploy/
           cp -r scripts deploy/scripts
           mkdir -p deploy/frontend
-          cp frontend/{mode.mjs,single-file.js,package.json} deploy/frontend/
-          # 元信息
-          echo "${{ github.sha }}" > deploy/VERSION
+          cp frontend/{mode.mjs,single-file.js,package.json,package-lock.json} deploy/frontend/
+          echo "${{ github.sha }}" > deploy/COMMIT_SHA
           echo "${{ github.ref_name }}" > deploy/BRANCH
-          echo "${{ github.event.head_commit.message || 'manual' }}" > deploy/COMMIT_MSG
-          # 打成 tar.gz
+          echo "${{ github.event.head_commit.message || 'main' }}" > deploy/COMMIT_MSG
+          node --input-type=module -e "import { scanSensitiveTree } from './scripts/release.mjs'; scanSensitiveTree('deploy', 'deploy');"
           cd deploy && tar czf ../mml-manager-${{ github.sha }}.tar.gz .
           cd ..
           rm -rf deploy
@@ -91,12 +91,11 @@ jobs:
           path: mml-manager-${{ github.sha }}.tar.gz
           retention-days: 7
 
-  # ========== 部署到服务器（需配置 Secrets） ==========
   deploy:
     name: 部署到服务器
     needs: build
     runs-on: ubuntu-latest
-    environment: ${{ inputs.target_env || 'production' }}
+    environment: production
 
     steps:
       - name: 检查部署配置
@@ -142,22 +141,18 @@ jobs:
             APP_DIR="${{ secrets.DEPLOY_PATH || '/opt/mml-manager' }}"
             BACKUP_DIR="${APP_DIR}_backup_$(date +%Y%m%d_%H%M%S)"
 
-            # 备份当前版本
             [ -d "$APP_DIR" ] && cp -r "$APP_DIR" "$BACKUP_DIR"
 
-            # 解压新版本
             mkdir -p "$APP_DIR"
             tar xzf "/tmp/mml-manager-${{ github.sha }}.tar.gz" -C "$APP_DIR"
             rm -f "/tmp/mml-manager-${{ github.sha }}.tar.gz"
 
-            # 重建 venv + 装依赖
             cd "$APP_DIR/backend"
             python3 -m venv .venv 2>/dev/null || python3 -m venv --without-pip .venv
             source .venv/bin/activate
             python -m pip install --upgrade pip -q
             python -m pip install -e . -q
 
-            # 重启服务（假设用 systemd 或 supervisor）
             if systemctl is-active --quiet mml-manager 2>/dev/null; then
               sudo systemctl restart mml-manager
               echo "服务已重启 (systemd)"
@@ -169,7 +164,6 @@ jobs:
               echo "  cd $APP_DIR/backend && source .venv/bin/activate && python -m app.main &"
             fi
 
-            # 清理旧备份（保留最近 3 个）
             ls -dt ${APP_DIR}_backup_* 2>/dev/null | tail -n +4 | xargs -r rm -rf
 
-            echo "部署完成: $(cat $APP_DIR/VERSION) ($(cat $APP_DIR/BRANCH))"
+            echo "部署完成: v$(cat $APP_DIR/VERSION) ($(cat $APP_DIR/COMMIT_SHA) / $(cat $APP_DIR/BRANCH))"

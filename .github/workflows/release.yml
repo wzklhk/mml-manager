@@ -1,0 +1,265 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release / Pre-release (requires matching tag v<VERSION>)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Version & Release Gate
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      release_dir: ${{ steps.meta.outputs.release_dir }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      should_publish: ${{ steps.meta.outputs.should_publish }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check version consistency
+        run: node scripts/version.mjs check
+
+      - name: Validate tag, SemVer channel, CHANGELOG, and publish policy
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DISPATCH_PUBLISH: ${{ inputs.publish_release }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION="$(node scripts/version.mjs)"
+          echo "Detected VERSION=${VERSION}"
+
+          if [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            IS_PRE="false"
+          elif [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[1-9][0-9]*$ ]]; then
+            IS_PRE="true"
+          else
+            echo "::error::Invalid SemVer in VERSION: ${VERSION}"
+            exit 1
+          fi
+
+          SHOULD_PUBLISH="false"
+          if [[ "${EVENT_NAME}" == "push" ]]; then
+            if [[ "${REF_NAME}" != "v${VERSION}" ]]; then
+              echo "::error::Git tag (${REF_NAME}) must strictly equal v + VERSION (v${VERSION})"
+              exit 1
+            fi
+            if [[ "${IS_PRE}" == "false" ]] && [[ ! "${REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Official release tag must match ^v[0-9]+\.[0-9]+\.[0-9]+$"
+              exit 1
+            fi
+            if [[ "${IS_PRE}" == "true" ]] && [[ ! "${REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[1-9][0-9]*$ ]]; then
+              echo "::error::Pre-release tag must match vMAJOR.MINOR.PATCH-(alpha|beta|rc).N"
+              exit 1
+            fi
+            SHOULD_PUBLISH="true"
+          elif [[ "${DISPATCH_PUBLISH}" == "true" ]]; then
+            if ! git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+              echo "::error::Tag v${VERSION} does not exist; create and push tag v${VERSION} before publishing a release"
+              exit 1
+            fi
+            SHOULD_PUBLISH="true"
+          fi
+
+          if [[ "${SHOULD_PUBLISH}" == "true" ]]; then
+            node --input-type=module -e "import { checkChangelog } from './scripts/version.mjs'; checkChangelog(process.argv[1]);" "${VERSION}"
+            if gh api "repos/${REPO}/releases/tags/v${VERSION}" >/dev/null 2>&1; then
+              echo "::error::GitHub Release for tag v${VERSION} already exists. Overwriting published releases is forbidden."
+              exit 1
+            fi
+          fi
+
+          REL_DIR="$(node --input-type=module -e "import { releaseRelativeDir } from './scripts/version.mjs'; console.log(releaseRelativeDir(process.argv[1]));" "${VERSION}")"
+          {
+            echo "version=${VERSION}"
+            echo "release_dir=${REL_DIR}"
+            echo "is_prerelease=${IS_PRE}"
+            echo "should_publish=${SHOULD_PUBLISH}"
+          } >> "$GITHUB_OUTPUT"
+
+  native:
+    name: Native Test & Package (${{ matrix.platform }})
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            package_target: all
+          - os: windows-latest
+            platform: win32
+            package_target: server
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Check version consistency
+        run: node scripts/version.mjs check
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run CI test suite (Server mode)
+        run: node scripts/run.mjs test APP_MODE=server
+
+      - name: Run Standalone browser regression (Linux single-HTML producer)
+        if: matrix.platform == 'linux'
+        run: |
+          node scripts/run.mjs test APP_MODE=standalone STANDALONE_STORAGE=indexeddb
+          node scripts/run.mjs test APP_MODE=standalone STANDALONE_STORAGE=file
+
+      - name: Build native package(s)
+        run: node scripts/run.mjs package ${{ matrix.package_target }}
+
+      - name: Verify default port and first-launch behavior
+        shell: bash
+        run: python scripts/check_install.py packages/server/mml-manager-"${{ needs.gate.outputs.version }}"-*-x64.*
+
+      - name: Upload Server package artifact (${{ matrix.platform }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: packages/server/*
+          if-no-files-found: error
+
+      - name: Upload single Standalone HTML artifact
+        if: matrix.platform == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone
+          path: packages/standalone/*
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble Cross-Platform Release & SHA256SUMS
+    needs: [gate, native]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check version consistency
+        run: node scripts/version.mjs check
+
+      - name: Ensure CHANGELOG contains version heading for assembly
+        if: needs.gate.outputs.should_publish != 'true'
+        run: |
+          VERSION="${{ needs.gate.outputs.version }}"
+          if ! node --input-type=module -e "import { checkChangelog } from './scripts/version.mjs'; checkChangelog(process.argv[1]);" "${VERSION}" 2>/dev/null; then
+            printf "## %s\n\n- Manual workflow_dispatch build artifact.\n\n%s" "${VERSION}" "$(cat CHANGELOG.md)" > CHANGELOG.md
+          fi
+
+      - name: Download platform and standalone artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: matrix
+
+      - name: Assemble cross-platform deliverables and generate SHA256SUMS
+        run: bash run.sh release --all ./matrix
+
+      - name: Verify SHA256SUMS with Linux sha256sum
+        working-directory: ${{ needs.gate.outputs.release_dir }}
+        run: sha256sum -c SHA256SUMS
+
+      - name: Upload assembled release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mml-manager-${{ needs.gate.outputs.version }}
+          path: ${{ needs.gate.outputs.release_dir }}/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    if: needs.gate.outputs.should_publish == 'true'
+    needs: [gate, assemble]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check version consistency
+        run: node scripts/version.mjs check
+
+      - name: Download assembled release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: mml-manager-${{ needs.gate.outputs.version }}
+          path: release-assets
+
+      - name: Verify SHA256SUMS and guard against Release overwrite
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          IS_PRE: ${{ needs.gate.outputs.is_prerelease }}
+        run: |
+          cd release-assets
+          sha256sum -c SHA256SUMS
+
+          if gh api "repos/${REPO}/releases/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::GitHub Release for tag v${VERSION} already exists. Refusing to overwrite."
+            exit 1
+          fi
+
+          FLAGS=(--title "v${VERSION}" --notes-file CHANGELOG.md)
+          if [[ "${IS_PRE}" == "true" ]]; then
+            FLAGS+=(--prerelease)
+          else
+            FLAGS+=(--latest)
+          fi
+
+          gh release create "v${VERSION}" \
+            "mml-manager-${VERSION}-standalone.html" \
+            "mml-manager-${VERSION}-windows-x64.zip" \
+            "mml-manager-${VERSION}-linux-x64.tar.gz" \
+            "CHANGELOG.md" \
+            "SHA256SUMS" \
+            "${FLAGS[@]}"

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Version Check + Dual-Mode Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify SemVer consistency
+        run: node scripts/version.mjs check
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run frontend unit tests, backend pytest, and cross-language contracts
+        run: node scripts/run.mjs test APP_MODE=server
+
+      - name: Build and verify Server static bundle and Standalone HTML
+        run: |
+          node scripts/run.mjs build APP_MODE=server
+          node scripts/run.mjs build APP_MODE=standalone STANDALONE_STORAGE=file
+
+      - name: Run headless browser regression (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          node scripts/run.mjs test APP_MODE=standalone STANDALONE_STORAGE=indexeddb
+          node scripts/run.mjs test APP_MODE=standalone STANDALONE_STORAGE=file
+          backend/.venv/bin/python backend/tests/server_browser.py

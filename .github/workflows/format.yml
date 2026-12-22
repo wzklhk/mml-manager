@@ -3,11 +3,14 @@ name: 代码格式检查
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
+
+permissions:
+  contents: read
 
 jobs:
   format:
-    name: Prettier + Black
+    name: Version + Prettier + Black
     runs-on: ubuntu-latest
 
     steps:
@@ -21,10 +24,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: 安装 Python 3.11
+      - name: 校验受管模块版本一致性
+        run: node scripts/version.mjs check
+
+      - name: 安装 Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/pyproject.toml
 
@@ -34,6 +40,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e "./backend[dev]"
 
-      - name: 检查 Vue 和 Python 格式
+      - name: 检查 Vue SFC 块顺序、Prettier 和 Python Black 格式
         run: npm run format:check
         working-directory: frontend
