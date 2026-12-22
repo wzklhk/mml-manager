@@ -5,6 +5,7 @@
 from contextlib import asynccontextmanager
 import asyncio
 from pathlib import Path
+import sys
 
 import uvicorn
 from fastapi import APIRouter, FastAPI
@@ -12,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ._version import __version__
 from .api.routes import api
 from .api.model_routes import model_api
 from .core.config import load_config, FROZEN
@@ -35,7 +37,7 @@ async def lifespan(application: FastAPI):
 
 def create_app() -> FastAPI:
     """Build the ASGI application and register the current API routes."""
-    application = FastAPI(title="MML Manager API", lifespan=lifespan)
+    application = FastAPI(title="MML Manager API", version=__version__, lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -89,8 +91,12 @@ def serve_static_or_fallback(path: str):
 app = create_app()
 
 
-def run() -> None:
+def run(argv: list[str] | None = None) -> None:
     """Run the development server using repository configuration."""
+    args = sys.argv[1:] if argv is None else argv
+    if "--version" in args or "-V" in args:
+        print(f"mml-manager {__version__}")
+        return
     settings = load_config()
     uvicorn.run(
         app if FROZEN else "app.main:app",

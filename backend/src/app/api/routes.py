@@ -11,6 +11,7 @@ from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from .._version import __version__
 from ..services import mml as mml_service
 
 api = APIRouter(prefix="/api")
@@ -46,7 +47,7 @@ async def _read_upload(file: UploadFile, max_size: int | None = None) -> bytes:
 
 @api.get("/health")
 def health_check():
-    return {"status": "ok", "timestamp": datetime.now().isoformat()}
+    return {"status": "ok", "version": __version__, "timestamp": datetime.now().isoformat()}
 
 
 @api.post("/import-mml")

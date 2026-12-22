@@ -1,22 +1,24 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { root } from "./mode.mjs";
+import { readVersion } from "../scripts/version.mjs";
 
-export function verify(html, storage) {
+export function verify(html, storage, expectedVersion) {
   const markup = html.replace(/<script>[\s\S]+?<\/script>/g, "");
   const references = markup.matchAll(/url\(\s*["']?([^"')]+)/gi);
   if (
     !html.includes('data-mml-storage="' + storage + '"') ||
+    (expectedVersion && !html.includes('data-mml-version="' + expectedVersion + '"')) ||
     !html.includes("<style>") ||
     !html.includes("<script>") ||
     /<(?:script|link)\b|\bsrc=|@import\b/i.test(markup) ||
     [...references].some((m) => !m[1].startsWith("#") && !m[1].startsWith("data:")) ||
     /["'\x60]\/api\/|\/static\//.test(html)
   )
-    throw Error("Invalid offline bundle: check inline assets, storage mode and API references");
+    throw Error("Invalid offline bundle: check inline assets, storage mode, version and API references");
 }
 
-export function singleFile(storage) {
+export function singleFile(storage, appVersion = readVersion(root)) {
   return {
     name: "mml-single-file",
     apply: "build",
@@ -52,7 +54,7 @@ export function singleFile(storage) {
         const policy =
           "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
         page.source = String(page.source)
-          .replace("<html ", '<html data-mml-storage="' + storage + '" ')
+          .replace("<html ", '<html data-mml-storage="' + storage + '" data-mml-version="' + appVersion + '" ')
           .replace(
             /<link\b[^>]*rel="icon"[^>]*>/,
             '<meta http-equiv="Content-Security-Policy" content="' + policy + '">',
@@ -61,13 +63,13 @@ export function singleFile(storage) {
           .replace(/<script\b[^>]*src="[^"]+"[^>]*><\/script>/, "")
           .replace("</body>", () => "<script>" + code + "</script></body>");
         if (!page.source.includes("Content-Security-Policy")) this.error("Missing offline CSP");
-        verify(page.source, storage);
+        verify(page.source, storage, appVersion);
         delete bundle[js.fileName];
         delete bundle[css.fileName];
       },
     },
     writeBundle() {
-      verify(readFileSync(resolve(root, "dist/standalone/index.html"), "utf8"), storage);
+      verify(readFileSync(resolve(root, "dist/standalone/index.html"), "utf8"), storage, appVersion);
     },
   };
 }

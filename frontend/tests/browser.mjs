@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { root, runtime } from "../mode.mjs";
+import { readVersion } from "../../scripts/version.mjs";
 
 const { storage, outDir } = runtime();
 const indexed = storage === "indexeddb";
@@ -59,6 +60,8 @@ try {
     await el(".el-select-dropdown__item:visible").filter({ hasText: text }).first().click();
   };
   await go("configurations");
+  await el("[data-app-version]").waitFor();
+  assert.equal((await el("[data-app-version]").innerText()).trim(), readVersion(root));
   if (!port) await el(".project-menu").waitFor();
   if (!port && indexed) {
     // Seed the actual v1 record shape used by earlier standalone builds.

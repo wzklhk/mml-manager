@@ -5,6 +5,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
+from app import __version__
 from app.main import app
 from app.mml_parser import parse_mml_text
 from app.services import mml as mml_service
@@ -15,7 +16,10 @@ def test_health_and_openapi_are_available():
         response = client.get("/api/health")
         assert response.status_code == 200
         assert response.json()["status"] == "ok"
-        assert client.get("/openapi.json").status_code == 200
+        assert response.json()["version"] == __version__
+        openapi = client.get("/openapi.json")
+        assert openapi.status_code == 200
+        assert openapi.json()["info"]["version"] == __version__
 
 
 def test_static_assets_are_not_intercepted_by_spa_fallback(tmp_path, monkeypatch):

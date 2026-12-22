@@ -7,6 +7,7 @@
           <path fill="#35495e" d="M8 1h5l3 5.3L19 1h5l-8 14z" />
         </svg>
         <span>mml-manager</span>
+        <span v-if="appVersion" class="brand-version" data-app-version>{{ appVersion }}</span>
       </RouterLink>
 
       <ModuleSwitcher />
@@ -96,6 +97,7 @@ const { currentTheme, themes, setTheme, setLang } = inject("appearance");
 const route = useRoute();
 const currentModule = computed(() => getModule(route.meta.moduleId));
 const currentName = computed(() => t(currentModule.value?.name || "workspace.home"));
+const appVersion = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "";
 </script>
 
 <style scoped>
@@ -143,5 +145,15 @@ const currentName = computed(() => t(currentModule.value?.name || "workspace.hom
 .github-mark {
   display: block;
   overflow: visible;
+}
+.brand-version {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--header-text-muted);
+  border: 1px solid var(--header-border);
 }
 </style>

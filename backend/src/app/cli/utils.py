@@ -6,6 +6,8 @@ import sys
 import argparse
 from typing import Optional
 
+from .._version import __version__
+
 
 def ensure_input_file(input_path: str) -> bool:
     """检查输入文件是否存在，不存在则打印错误"""
@@ -34,6 +36,7 @@ def resolve_output_path(
 
 
 def add_common_args(parser: argparse.ArgumentParser):
-    """添加通用的 -o/--output 和 --encoding 参数"""
+    """添加通用的 -o/--output、--encoding 和 --version 参数"""
+    parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-o", "--output", help="输出文件路径")
     parser.add_argument("--encoding", default="utf-8", help="文件编码（默认 utf-8）")
