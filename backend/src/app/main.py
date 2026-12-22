@@ -4,6 +4,7 @@
 
 from contextlib import asynccontextmanager
 import asyncio
+import mimetypes
 from pathlib import Path
 import sys
 
@@ -19,6 +20,10 @@ from .api.model_routes import model_api
 from .core.config import load_config, FROZEN
 from .api.project_routes import projects
 from .services.projects import Projects
+
+# Ensure RFC 9239 JavaScript MIME types on Windows where the registry may map .js to application/javascript.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/javascript", ".mjs")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 frontend = APIRouter()
@@ -93,6 +98,9 @@ app = create_app()
 
 def run(argv: list[str] | None = None) -> None:
     """Run the development server using repository configuration."""
+    from .cli.utils import configure_stdio
+
+    configure_stdio()
     args = sys.argv[1:] if argv is None else argv
     if "--version" in args or "-V" in args:
         print(f"mml-manager {__version__}")

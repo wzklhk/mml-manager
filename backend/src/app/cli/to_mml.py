@@ -14,7 +14,7 @@ import os
 
 import argparse
 
-from .utils import ensure_input_file, add_common_args
+from .utils import configure_stdio, ensure_input_file, add_common_args
 
 
 def _convert_sql(input_file: str, output: str, encoding: str, cmd_type: str):
@@ -71,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main():
+    configure_stdio()
     parser = build_parser()
     args = parser.parse_args()
 

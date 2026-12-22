@@ -9,7 +9,7 @@ import os
 import argparse
 
 from ..converters.mml_to_json import convert_file_to_json
-from .utils import ensure_input_file, resolve_output_path, add_common_args
+from .utils import configure_stdio, ensure_input_file, resolve_output_path, add_common_args
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main():
+    configure_stdio()
     parser = build_parser()
     args = parser.parse_args()
 

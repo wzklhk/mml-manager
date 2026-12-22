@@ -9,6 +9,17 @@ from typing import Optional
 from .._version import __version__
 
 
+def configure_stdio() -> None:
+    """将标准输出/错误流切换为 UTF-8，避免 Windows 非 UTF-8 控制台打印中文报错。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
 def ensure_input_file(input_path: str) -> bool:
     """检查输入文件是否存在，不存在则打印错误"""
     if not os.path.exists(input_path):

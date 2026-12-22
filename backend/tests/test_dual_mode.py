@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -31,8 +32,13 @@ def test_cli_json_roundtrip(tmp_path):
     source = Path(__file__).parent / "fixtures" / "test_sample.mml"
     exported = tmp_path / "converted.json"
     restored = tmp_path / "restored.mml"
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
     for module, input_file, output in (("to_json", source, exported), ("to_mml", exported, restored)):
-        subprocess.run([sys.executable, "-m", "app.cli." + module, str(input_file), "-o", str(output)], check=True)
+        subprocess.run(
+            [sys.executable, "-m", "app.cli." + module, str(input_file), "-o", str(output)],
+            check=True,
+            env=env,
+        )
     assert json.loads(exported.read_text("utf-8-sig"))
     original = parse_mml_text(source.read_text("utf-8-sig"))
     result = parse_mml_text(restored.read_text("utf-8-sig"))

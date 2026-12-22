@@ -9,7 +9,7 @@ import os
 import argparse
 
 from ..converters.mml_to_sql import convert_file_to_sql, list_commands_in_file
-from .utils import ensure_input_file, resolve_output_path, add_common_args
+from .utils import configure_stdio, ensure_input_file, resolve_output_path, add_common_args
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,6 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main():
+    configure_stdio()
     parser = build_parser()
     args = parser.parse_args()
 
