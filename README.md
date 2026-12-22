@@ -21,7 +21,7 @@
 
 右上角「工作区」管理工程。迁移请导出 **`.mmlpack`** 或复制完整目录，单独复制 v2 的 `.mmlproj` 入口无法恢复。可以用 [旧版样例](shared/projects/v1.mmlproj) 或 [完整目录](shared/projects/Demo) 试读。请先阅读[保存和恢复说明](docs/PROJECTS.md)。
 
-从源码制作交付物可运行 `.\run.ps1 package server` 或 `bash run.sh package standalone`。执行 `.\run.ps1 release` 或 `bash run.sh release` 将测试和归档当前平台 Server 与通用 HTML 到 `release/v0.1.4/`。完整双平台矩阵见[部署](docs/DEPLOYMENT.md)。
+从源码制作交付物可运行 `.\run.ps1 package server`、`bash run.sh package standalone` 或 `.\run.ps1 package all`。执行 `.\run.ps1 release` 或 `bash run.sh release` 将测试和归档当前平台 Server 与通用 HTML 到 `release/v<VERSION>/`（预发布版位于 `release/prerelease/v<VERSION>/`）。完整双平台矩阵与 SemVer 版本管理见[部署](docs/DEPLOYMENT.md)。
 
 从源码运行时使用 Node.js 22.13+ 和 npm，启动服务器另需 Python 3.10+。首次安装依赖需要网络或本地包缓存。根目录 `.env.example` 可复制为 `.env`，未设置模式时默认采用服务器模式。终端环境变量优先。
 
@@ -31,7 +31,7 @@
 | 离线文件 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=file` | 输出一个 HTML，手动保存工作区 |
 | 离线自动保存 | `APP_MODE=standalone`，另起一行 `STANDALONE_STORAGE=indexeddb` | 输出一个 HTML，使用浏览器本地数据库 |
 
-在项目根目录执行 `.\run.ps1`（Windows）或 `bash run.sh`（Linux/macOS）。无参数时逐行显示帮助，不安装依赖。追加 `default` 构建并启动服务或生成离线 HTML，`build` 仅构建，`start` 复用已有产物，`dev` 热更新，`test` 测试，`help` 查看帮助。可在命令前后加临时选项，例如 `bash run.sh build APP_MODE=standalone` 或 `.\run.ps1 default APP_MODE=server`。离线版仅在开发调试时运行 Vite，正常构建后打印路径并退出。
+在项目根目录执行 `.\run.ps1`（Windows）或 `bash run.sh`（Linux/macOS）。无参数时逐行显示帮助，不安装依赖。追加 `default` 构建并启动服务或生成离线 HTML，`build` 仅构建，`start` 复用已有产物，`dev` 热更新，`test` 测试，`version` 查看或管理统一 SemVer 版本（如 `version check`），`clean` 清理构建缓存，`help` 查看帮助。可在命令前后加临时选项，例如 `bash run.sh build APP_MODE=standalone` 或 `.\run.ps1 default APP_MODE=server`。离线版仅在开发调试时运行 Vite，正常构建后打印路径并退出。
 
 - [离线操作与备份](docs/STANDALONE.md) · [安装和部署](docs/DEPLOYMENT.md)
 - [运行架构](docs/ARCHITECTURE.md) · [接口与工作区格式](docs/API_CONTRACT.md) · [测试](docs/TESTING.md)

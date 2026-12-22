@@ -33,20 +33,26 @@ $env:STANDALONE_STORAGE = 'file'
 
 在 frontend 运行 `npm run format:check:vue`，在安装了后端 dev 依赖的 Python 环境中运行 `python -m black --check backend/src/app backend/tests`。
 
-## 0.1.4 工程验收
+## 版本与发布工程验收
 
 ```powershell
+.\run.ps1 version check
+node --test frontend/tests/version.test.js frontend/tests/clean.test.js
 .\run.ps1 release
-python scripts/check_install.py release/v0.1.4/mml-manager-0.1.4-windows-x64.zip
-node --test frontend/tests/clean.test.js
+$ver = (Get-Content VERSION -Raw).Trim()
+$relDir = if ($ver -match '-') { "release/prerelease/v$ver" } else { "release/v$ver" }
+python scripts/check_install.py "$relDir/mml-manager-$ver-windows-x64.zip"
 .\backend\.venv\Scripts\python.exe backend/tests/project_benchmark.py 1000
 .\backend\.venv\Scripts\python.exe backend/tests/project_benchmark.py 100000
 ```
 
 ```bash
+bash run.sh version check
+node --test frontend/tests/version.test.js frontend/tests/clean.test.js
 bash run.sh release
-python3 scripts/check_install.py release/v0.1.4/mml-manager-0.1.4-linux-x64.tar.gz
-node --test frontend/tests/clean.test.js
+VER="$(tr -d '\r\n' < VERSION)"
+case "$VER" in *-*) REL_DIR="release/prerelease/v$VER" ;; *) REL_DIR="release/v$VER" ;; esac
+python3 scripts/check_install.py "$REL_DIR/mml-manager-$VER-linux-x64.tar.gz"
 backend/.venv/bin/python backend/tests/project_benchmark.py 1000
 backend/.venv/bin/python backend/tests/project_benchmark.py 100000
 ```

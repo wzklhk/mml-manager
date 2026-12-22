@@ -45,28 +45,41 @@ database:
 
 数据库路径相对于 YAML 所在目录。包内配置默认指向仓库 `data/mml_config.db`。升级前停服并备份 SQLite，再确认新配置仍指向原路径。FastAPI 启动时初始化快照表，逐个应用待执行的迁移。保留原有有界缓存，推荐单服务进程以避免跨进程缓存不一致。现有 API 不提供登录隔离，活动配置由服务共享，部署时应在外层控制访问。请勿将生产配置、数据库或环境文件纳入版本控制。
 
-## 独立交付
+## 版本与独立交付
+
+应用版本号以根目录 `VERSION` 为唯一权威源（标准 SemVer，支持 `MAJOR.MINOR.PATCH` 与 `-(alpha|beta|rc).N` 预发布号），与工程格式（`.mmlproj` v2 / 兼容 v1）、SQLite Schema 迁移、HTTP `/api` 契约和网元模型版本相互独立。通过 `version` 命令统一查看、校验与推进受管元数据（不会自动提交或打 Tag）：
+
+```powershell
+.\run.ps1 version
+.\run.ps1 version check
+.\run.ps1 version set 0.1.6-rc.1
+.\run.ps1 version next rc
+.\run.ps1 version stable
+```
 
 ```powershell
 .\run.ps1 package server
 .\run.ps1 package standalone STANDALONE_STORAGE=indexeddb
+.\run.ps1 package all
 .\run.ps1 release
 .\run.ps1 release --all .\matrix
 ```
 
 ```bash
+bash run.sh version check
 bash run.sh package server
 bash run.sh package standalone
+bash run.sh package all
 bash run.sh release
 bash run.sh release --all ./matrix
 ```
 
-package 缺省使用 APP_MODE，输出到 packages/server 或 packages/standalone。Server 构建需要本机 x64 Python，首次打包在虚拟环境安装 PyInstaller 6。Windows ZIP 解压运行 mml-manager.exe，Linux 用 tar -xzf 解压并运行 ./mml-manager。请保留整个程序目录含 _internal。应用默认访问 http://127.0.0.1:5000 。端口被占用时先退出旧实例或修改 YAML 的 server.port。
+`build`、`package`、`release` 及 CI/CD 执行前均自动运行 `version check`，不一致时打印异常文件、期望版本和实际版本并终止。`package` 支持 `standalone`、`server`、`all`（缺省使用 `APP_MODE`），输出到 `packages/standalone` 或 `packages/server`。Server 构建需要本机 x64 Python，首次打包在虚拟环境安装 PyInstaller 6，Windows 可执行文件自动写入四段数字及完整 SemVer PE 版本信息，双端可执行文件支持 `--version`。Windows ZIP 解压运行 `mml-manager.exe`，Linux 用 `tar -xzf` 解压并运行 `./mml-manager`。请保留整个程序目录含 `_internal`。应用默认访问 http://127.0.0.1:5000 。端口被占用时先退出旧实例或修改 YAML 的 `server.port`。
 
-独立程序默认写入用户主目录下的 .mml-manager，首次启动创建 config.yaml 和 data/mml_config.db。可在启动前设置进程环境变量 MML_DATA_DIR 为绝对路径，或用 MML_CONFIG_PATH 指定已有外部 YAML。升级只需替换程序目录。源码版仍用仓库 data，已有用户可配置 YAML 指向原库，迁移前先停服并完整备份。工程目录、.work 和恢复步骤见 [PROJECTS](PROJECTS.md)。
+独立程序默认写入用户主目录下的 `.mml-manager`，首次启动创建 `config.yaml` 和 `data/mml_config.db`。可在启动前设置进程环境变量 `MML_DATA_DIR` 为绝对路径，或用 `MML_CONFIG_PATH` 指定已有外部 YAML。升级只需替换程序目录。源码版仍用仓库 `data`，已有用户可配置 YAML 指向原库，迁移前先停服并完整备份。工程目录、`.work` 和恢复步骤见 [PROJECTS](PROJECTS.md)。
 
-release 校验前后端和 npm 锁文件版本，执行测试、打包、解压验证，再将临时结果切换到 release/v0.1.4/。manifest.json 记录 HEAD、工作区是否有未提交改动、覆盖平台和文件，SHA256SUMS 可用 sha256sum -c SHA256SUMS 或 PowerShell Get-FileHash 复核。默认只含当前平台和一个通用 HTML。
+`release` 额外校验 `CHANGELOG.md` 存在当前版本标题且不覆盖历史 Tag，扫描并拦截 `.env`（允许 `.env.example`）、数据库、用户工程、`node_modules/`、`.venv/` 及 `data/` 业务文件，执行测试、打包与解压验证后输出到 `release/v<VERSION>/`（预发布版本输出到 `release/prerelease/v<VERSION>/`）。`SHA256SUMS` 采用 LF 换行与相对文件名，可用 `sha256sum -c SHA256SUMS` 或 PowerShell `Get-FileHash` 复核。
 
-在 Actions 手动运行 **Offline release**。原生矩阵采用 windows-2022 和 ubuntu-22.04 x64，Linux 构建基线目标 glibc 2.35，实际版本以工作流 ldd 输出为准。汇总任务取同 SHA 的干净构建、重新验摘要并选 Linux 任务的 HTML。若在本地汇总，先将两个 artifact 的内容分别解压到 matrix/win32 和 matrix/linux，再使用上面的 --all 命令。不会创建 GitHub Release、标签或部署。
+GitHub Actions 按触发条件分工：`ci.yml` 与 `format.yml` 在 PR 和 `dev` 推送时执行版本一致性、格式与双模式测试；`deploy.yml` 在 `main` 推送通过 CI 后执行部署；`release.yml` 在推送 `v<VERSION>` 标签（正式版或 `alpha`/`beta`/`rc` 预发布版）或手动 `workflow_dispatch`（默认不发布 Release）时，由 `windows-latest` 与 `ubuntu-latest` 原生构建、单端归档一份 Standalone HTML 并汇总生成 `SHA256SUMS`，创建正式 Release 前自动检查并拒绝覆盖已存在的同名 Release。
 
-clean 按构建记录清理散装资源和校验通过的 packages。clean --all 还会移除已验明的版本归档。未知文件、改过的文件、链接或损坏的归档会阻止对应删除。不要把工程放在 Vite 的静态输出目录，重新构建会刷新该目录。
+`clean` 按构建记录清理散装资源和校验通过的 `packages/`。`clean --all` 仅额外移除**当前 `VERSION`** 对应的受管发布归档目录，保留其他历史版本目录、用户数据与数据库。未知文件、改过的文件、链接或损坏的归档会阻止对应删除。不要把工程放在 Vite 的静态输出目录，重新构建会刷新该目录。

@@ -11,7 +11,7 @@ APP_MODE=standalone
 STANDALONE_STORAGE=file
 ```
 
-运行 `.\run.ps1 build` 或 `bash run.sh build`。首次构建需要 Node.js 22.13+ 和 npm，依赖安装可能联网。脚本打印 `dist/standalone/index.html` 的绝对路径后退出。只复制这个文件即可移动应用。构建参数设置初始策略。工作区菜单可切换，若浏览器允许，会记住此 HTML 路径的选择。
+运行 `.\run.ps1 build` 或 `bash run.sh build`（执行前自动校验 `VERSION` 一致性并在页面顶栏与 `data-mml-version` 注入当前应用版本；亦可用 `.\run.ps1 package standalone` 生成归档文件）。首次构建需要 Node.js 22.13+ 和 npm，依赖安装可能联网。脚本打印 `dist/standalone/index.html` 的绝对路径后退出。只复制这个文件即可移动应用。构建参数设置初始策略。工作区菜单可切换，若浏览器允许，会记住此 HTML 路径的选择。
 
 ## 第一次使用
 
