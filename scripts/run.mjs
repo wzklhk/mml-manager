@@ -18,6 +18,7 @@ Commands:
   start                          Reuse existing build to start FastAPI or verify and print HTML path
   default                        Build and start FastAPI, or build and verify standalone HTML
   test                           Run frontend unit tests and backend pytest/contracts or browser checks
+  report [options]               Run automated test suites and generate Markdown/HTML/JSON reports
   package [standalone|server|all] Build archive(s) in packages/<mode>/ (default APP_MODE)
   release                        Test, build, smoke-check and archive current platform release
   release --all [matrix-dir]     Verify and assemble full cross-platform release with SHA256SUMS
@@ -111,6 +112,16 @@ async function main() {
     runVersionCli(argv.slice(1), root);
     return;
   }
+  if (argv[0] === "report") {
+    const { runTestReport } = await import("./test_report.mjs");
+    const { exitCode } = runTestReport({
+      argv: argv.slice(1),
+      baseRoot: root,
+      pythonResolver: python,
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    return;
+  }
 
   const args = [];
   const overrides = {};
@@ -137,6 +148,18 @@ async function main() {
 
   if (command === "version") {
     runVersionCli(extra, root);
+    return;
+  }
+
+  if (command === "report") {
+    Object.assign(process.env, overrides);
+    const { runTestReport } = await import("./test_report.mjs");
+    const { exitCode } = runTestReport({
+      argv: extra,
+      baseRoot: root,
+      pythonResolver: python,
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
     return;
   }
 

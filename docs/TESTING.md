@@ -1,6 +1,16 @@
 # 回归测试
 
-从根目录执行。Windows 示例使用 PowerShell，Bash 可用 `APP_MODE=standalone STANDALONE_STORAGE=file bash run.sh test` 等效运行。安装依赖需要 npm 包源或缓存。浏览器测试使用 playwright-core 调用本机 Chromium、Chrome 或 Edge，可用 `CHROME_PATH` 指定可执行文件。
+完整的功能与非功能测试用例清单见 [测试用例集](TEST_CASES.md)。如需一键运行全量自动化测试并生成 Markdown / HTML / JSON 测试报告，可在仓库根目录执行：
+
+```bash
+bash run.sh report                 # 全量自动化测试 + 生成 reports/latest/test-report.{md,html,json}
+bash run.sh report --with-format   # 附带 Prettier / Vue 区块顺序 / Black 格式检查
+bash run.sh report --skip-browser  # 无浏览器环境跳过 Chromium E2E
+```
+
+Windows PowerShell 使用 `.\run.ps1 report`（参数一致）。
+
+从根目录执行单模式测试。Windows 示例使用 PowerShell，Bash 可用 `APP_MODE=standalone STANDALONE_STORAGE=file bash run.sh test` 等效运行。安装依赖需要 npm 包源或缓存。浏览器测试使用 playwright-core 调用本机 Chromium、Chrome 或 Edge，可用 `CHROME_PATH` 指定可执行文件。
 
 ```powershell
 $env:APP_MODE = 'server'

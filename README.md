@@ -34,7 +34,7 @@
 在项目根目录执行 `.\run.ps1`（Windows）或 `bash run.sh`（Linux/macOS）。无参数时逐行显示帮助，不安装依赖。追加 `default` 构建并启动服务或生成离线 HTML，`build` 仅构建，`start` 复用已有产物，`dev` 热更新，`test` 测试，`version` 查看或管理统一 SemVer 版本（如 `version check`），`clean` 清理构建缓存，`help` 查看帮助。可在命令前后加临时选项，例如 `bash run.sh build APP_MODE=standalone` 或 `.\run.ps1 default APP_MODE=server`。离线版仅在开发调试时运行 Vite，正常构建后打印路径并退出。
 
 - [离线操作与备份](docs/STANDALONE.md) · [安装和部署](docs/DEPLOYMENT.md)
-- [运行架构](docs/ARCHITECTURE.md) · [接口与工作区格式](docs/API_CONTRACT.md) · [测试](docs/TESTING.md)
+- [运行架构](docs/ARCHITECTURE.md) · [接口与工作区格式](docs/API_CONTRACT.md) · [测试](docs/TESTING.md) · [测试用例](docs/TEST_CASES.md)
 - [模型驱动的业务分析](docs/model-driven-analysis.md)
 
 ## 命令行转换
